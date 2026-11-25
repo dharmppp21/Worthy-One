@@ -1,5 +1,3 @@
-﻿version: "3.9"
-
 services:
   backend:
     build:
@@ -69,7 +67,7 @@ services:
     restart: "no"
 
   postgres:
-    # pgvector-enabled Postgres 16 â€” the embeddings migration requires the
+    # pgvector-enabled Postgres 16 — the embeddings migration requires the
     # `vector` extension, which stock postgres:16-alpine does not ship.
     image: pgvector/pgvector:pg16
     container_name: signalforge-postgres

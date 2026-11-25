@@ -75,8 +75,6 @@ docker-build:
 	docker build -t signalforge:latest -f $(BACKEND_DIR)/Dockerfile $(BACKEND_DIR)
 
 # Full production-like stack (Postgres + Redis + backend + nginx frontend).
-# Uses -f docker-compose.yml explicitly so the local dev override
-# (SQLite + no frontend) is NOT auto-merged.
 docker-up:
 	docker compose -f docker-compose.yml up -d --build
 
