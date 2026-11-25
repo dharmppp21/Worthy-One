@@ -2,7 +2,7 @@
 
 **Production-ready incident management platform for microservices**
 
-FastAPI + React + PostgreSQL + Redis + Kafka. 341 tests. Load-tested at 47.7 RPS.
+FastAPI + React + PostgreSQL + Redis + Kafka. Backed by a pytest suite. Load-tested at 47.7 RPS.
 
 ---
 
@@ -37,7 +37,7 @@ SignalForge ingests telemetry events (metrics, logs, traces, deployments), detec
 │  POST /ingest → validates → publishes to Kafka (202 Accepted)           │
 │  OR sync fallback (200 OK) when Kafka is down                             │
 │  Auth: X-API-Key header → tenant isolation enforced on every query      │
-│  Rate limit: 100 RPS per IP (sliding window)                             │
+│  Rate limit: 1,000 requests per 60 s per client IP (sliding window)     │
 │  GET /services/discovered → auto-discovered services with health        │
 │  GET /graph/auto → auto-detected dependency graph                        │
 │  WS /ws/discovery → real-time discovery events                          │
@@ -114,23 +114,20 @@ SignalForge ingests telemetry events (metrics, logs, traces, deployments), detec
 ```powershell
 cd signalforge_mvp
 
-# Start everything: PostgreSQL, Redis, Redpanda, Backend, Frontend
-docker-compose up -d
+# Start everything: PostgreSQL, Redis, Backend, Frontend
+docker compose up -d
 
 # Wait ~30 seconds for health checks, then verify
-docker-compose ps
+docker compose ps
 
 # Generate realistic traffic (scripted cascading-failure scenario).
 # Behind the `simulator` profile, so a plain `up` never starts it. It waits
 # for the backend, then streams events continuously until you stop it.
-docker-compose --profile simulator up -d --build simulator   # or: make demo
+docker compose --profile simulator up -d --build simulator   # or: make demo
 ```
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| PostgreSQL | 5432 | Durable storage |
-| Redis | 6379 | Hot state: rolling windows, pub/sub |
-| Redpanda (Kafka) | 9092 | Async event streaming |
 | Backend API | 8000 | FastAPI + all endpoints |
 | Frontend | 8080 | React dashboard via nginx |
 
@@ -140,7 +137,7 @@ docker-compose --profile simulator up -d --build simulator   # or: make demo
 
 **Health check:** `http://localhost:8000/health`
 
-Stop: `docker-compose down` (add `-v` to wipe data)
+Stop: `docker compose down` (add `-v` to wipe data)
 
 ---
 
@@ -162,26 +159,19 @@ docker exec signalforge-backend curl -s http://localhost:8000/services/discovere
 curl http://localhost:8000/services/discovered
 ```
 
-**Local development override:**
-`docker-compose.override.yml` is automatically picked up by `docker-compose up` when present. It mounts the backend source code for live reloading and disables the nginx frontend container (use `npm run dev` in `./frontend` instead).
-
+**Local development (hot reload):**
 ```powershell
-# Dev mode: hot reload on backend code changes
 cd signalforge_mvp
-docker-compose up -d          # backend, postgres, redis, redpanda
-# In another terminal:
+# Postgres + Redis only (same as `make db`); backend and dashboard run on the host
+docker compose -f docker-compose.dev.yml up -d postgres redis
+# In another terminal. Without a .env the backend uses SQLite; to use the
+# Postgres above, copy backend/.env.example to backend/.env first.
 cd backend && uvicorn app.main:app --reload
 # In another terminal:
 cd frontend && npm run dev
 ```
 
-**Production override:**
-`docker-compose.prod.yml` adds resource limits, read-only filesystems, and disables process discovery (only `config` provider).
-
-```powershell
-# Production mode
-docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-```
+**Production:** for a persistent deploy with HTTPS (Caddy) see `deploy/README.md`; for Kubernetes see the Helm section below.
 
 ---
 
@@ -189,9 +179,9 @@ docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 **What to do and what you'll see:**
 
-1. **Start the stack:** `docker-compose up -d` — all 5 services start, migrations run automatically, Kafka consumer worker starts in background
-2. **Check health:** `curl http://localhost:8000/health` → `{"status":"ok","dependencies":{"database":"available","redis":"available","kafka":"available"}}`
-3. **Generate traffic:** `docker-compose --profile simulator up -d --build simulator` (or `make demo`) — streams events from 5 services: ~50 healthy events, then a bad `notification-service` deploy that cascades into `checkout-service` failures (500s, 1500ms+ latency)
+1. **Start the stack:** `docker compose up -d` — postgres, redis, backend and frontend start; migrations run automatically
+2. **Check health:** `curl http://localhost:8000/health` → `{"status":"ok","environment":"development","dependencies":{"database":"available","redis":"available","kafka":"unavailable"}}` (Kafka is optional and not part of the default stack)
+3. **Generate traffic:** `docker compose --profile simulator up -d --build simulator` (or `make demo`) — streams events from 5 services: ~50 healthy events, then a bad `notification-service` deploy that cascades into `checkout-service` failures (500s, 1500ms+ latency)
 4. **Open dashboard:** `http://localhost:8080` — you'll see a "Live Service Incidents" feed. Within 5-10 seconds, an incident appears for `checkout-service` (red, critical severity)
 5. **Click the incident:** Opens detail panel with timeline, evidence, and root-cause panel. Root cause shows deployment correlation (if a deployment happened within 30 min), anomaly stats, and service graph
 6. **Check runbooks:** Click "Runbooks" tab — create a runbook for `checkout-service`: "Check payment-service health, verify inventory-service connectivity, escalate if p95 > 2000ms"
@@ -213,7 +203,7 @@ docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 | **Root cause** | Rule-based scoring (5 dimensions) | No LLM required. Scores deployment recency, anomaly severity, log errors, trace failures, runbook coverage. |
 | **AI triage** | LLM augmentation (OpenAI → mock fallback) | LLM analyzes the evidence we already collected. Not a black box — structured output with confidence scores. Falls back to deterministic mock provider. |
 | **Auth** | API key (X-API-Key header) | Simpler than JWT for an MVP. Tenant isolation enforced at storage layer. Swappable for OAuth2 without changing routers. |
-| **Rate limiting** | In-memory sliding window | 100 RPS per IP, zero external dependency. Upgrade path: Redis-backed rate limiter for multi-instance. |
+| **Rate limiting** | In-memory sliding window | 1,000 requests per 60 s per client IP, zero external dependency. Upgrade path: Redis-backed rate limiter for multi-instance. |
 | **Logging** | Structured key=value format | Queryable by `event_id=xyz` or `request_id=abc`. JSON-ready for CloudWatch/ELK. No stack traces in production. |
 | **Health checks** | Deep dependency checks | Not just "process running" — checks DB connectivity, Redis, Kafka. Returns "degraded" if DB is down. |
 | **Auto-discovery** | Pluggable providers (Docker, K8s, Process, Config, Cloud) | Environment auto-detection with zero manual config. Concurrent provider execution with graceful fallback. |
@@ -264,9 +254,9 @@ docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 | Frontend Server | Nginx 1.25 | Static serving, gzip, SPA routing, API proxy |
 | AI / Embeddings | OpenAI API / sentence-transformers / None | Structured triage, semantic search fallback |
 | Auth | Custom API key dependency | Tenant isolation, 401 on missing/invalid key |
-| Testing | pytest + FastAPI TestClient | 341 tests: unit, integration, auth, discovery, performance |
+| Testing | pytest + FastAPI TestClient | Unit, integration, auth, discovery, performance tests |
 | Load Testing | Locust + custom orchestrator | 47.7 RPS measured, bottleneck identified |
-| Local Dev | Docker Compose | One command: PostgreSQL + Redis + Redpanda + Backend + Frontend |
+| Local Dev | Docker Compose | One command: PostgreSQL + Redis + Backend + Frontend |
 | Cloud Deployment | ECS Fargate + RDS + ElastiCache + MSK + ALB + CloudFront | See `AWS_ARCHITECTURE.md` for full spec |
 
 ---
@@ -293,7 +283,7 @@ signalforge_mvp/
 │   │   ├── embeddings.py               # OpenAI → local model → None fallback
 │   │   ├── auth.py                     # API key → tenant_id dependency
 │   │   ├── middleware/
-│   │   │   ├── rate_limit.py           # Sliding-window rate limiter (100 RPS)
+│   │   │   ├── rate_limit.py           # Sliding-window rate limiter (1,000 requests per 60 s per client IP)
 │   │   │   ├── request_logging.py      # Request tracing with X-Request-Id
 │   │   │   └── error_handler.py        # Safe 500s (no stack traces in production)
 │   │   └── routers/
@@ -373,7 +363,7 @@ signalforge_mvp/
 │   │       ├── test_event_correlation_scale.py # Correlation latency, accuracy
 │   │       └── test_graph_query_scale.py    # Graph query performance
 │   ├── alembic/                        # Database migrations
-│   ├── Dockerfile                      # Python 3.12 multi-stage build
+│   ├── Dockerfile                      # Python 3.12 slim image
 │   ├── .dockerignore                   # Excludes venv, cache, .env, local DB
 │   ├── requirements.txt                # FastAPI, SQLAlchemy, Redis, Kafka, pytest, httpx
 │   └── .env.example                    # Environment variable template
@@ -385,14 +375,14 @@ signalforge_mvp/
 │   │   ├── types.ts                    # TypeScript interfaces matching Pydantic schemas
 │   │   ├── components/
 │   │   │   ├── RunbookPanel.tsx        # Runbook CRUD form + list
-│   │   │   ├── ServiceGraph.tsx        # D3 force-directed graph
+│   │   │   ├── ServiceGraph.tsx        # Service graph view
 │   │   │   ├── DiscoveryEventFeed.tsx  # Real-time discovery event feed
 │   │   │   └── ServiceDetailsPanel.tsx # Service detail panel with tabs
 │   │   └── main.tsx                    # React entry + QueryClientProvider
 │   ├── Dockerfile                      # Node build → nginx serve
 │   ├── nginx.conf                      # Gzip, cache, SPA routing, /api/* proxy
 │   ├── .dockerignore                   # Excludes node_modules, dist, .env
-│   ├── package.json                    # React 18, Vite, TanStack Query, D3
+│   ├── package.json                    # React 18, Vite, TanStack Query, React Flow
 │   └── tsconfig.json                   # Strict TypeScript, no implicit any
 │
 ├── simulator/
@@ -400,9 +390,8 @@ signalforge_mvp/
 │   ├── Dockerfile                      # Python 3.12 slim
 │   └── .dockerignore                   # Excludes cache, .env
 │
-├── docker-compose.yml                  # Full stack: PostgreSQL + Redis + Redpanda + Backend + Frontend + Simulator
-├── docker-compose.override.yml         # Local dev: live reload, hot restart, Vite HMR
-├── docker-compose.prod.yml             # Production: resource limits, read-only, security hardening
+├── docker-compose.yml                  # Full stack: PostgreSQL + Redis + Backend + Frontend + Simulator
+├── deploy/                            # VM production deploy: compose override, Caddy HTTPS, runbook
 ├── docs/
 │   └── ENVIRONMENTS.md                 # Environment-specific discovery guide (Docker, K8s, AWS, bare metal)
 ├── AWS_ARCHITECTURE.md                 # Complete AWS deployment spec (ECS, RDS, ElastiCache, MSK, ALB, CloudFront, Terraform, CI/CD)
@@ -418,20 +407,19 @@ cd signalforge_mvp\backend
 .venv\Scripts\python.exe -m pytest tests -v
 ```
 
-**341 tests, <3 seconds, all passing:**
-- 8 anomaly detection tests (thresholds: healthy, warning, critical)
-- 6 event processor tests (pipeline, duplicates, DB + Redis)
-- 6 incident lifecycle tests (create, resolve, mitigated, status update, deduplication)
-- 3 auth tests (missing key → 401, invalid key → 401, valid key → 200)
-- 10 integration ingest tests (end-to-end: ingest → incident → status update)
-- 4 integration graph tests (trace events → nodes + edges)
-- 12 integration runbook tests (CRUD + search by title, description, service)
-- 6 integration search tests (keyword search + mixed results + health check)
-- 2 load test scripts (measured throughput, detection delay, API latency)
-- **26 discovery unit tests** (correlation, WebSocket, Docker provider, environment detector, models, probing, process provider, registry, dependency analyzers)
-- **46 multi-environment integration tests** (Docker, Kubernetes, bare metal, mixed — all with mocked SDKs)
-- **19 performance benchmarks** (discovery latency, correlation accuracy, memory footprint, graph query performance)
-- **2 CI/CD workflows** (unit tests, performance tests with artifact upload)
+**What the suite covers:**
+- Anomaly detection tests (thresholds: healthy, warning, critical)
+- Event processor tests (pipeline, duplicates, DB + Redis)
+- Incident lifecycle tests (create, resolve, mitigated, status update, deduplication)
+- Auth tests (missing key → 401, invalid key → 401, valid key → 200)
+- Integration ingest tests (end-to-end: ingest → incident → status update)
+- Integration graph tests (trace events → nodes + edges)
+- Integration runbook tests (CRUD + search by title, description, service)
+- Integration search tests (keyword search + mixed results + health check)
+- Load test scripts (measured throughput, detection delay, API latency)
+- **Discovery unit tests** (correlation, WebSocket, Docker provider, environment detector, models, probing, process provider, registry, dependency analyzers)
+- **Multi-environment integration tests** (Docker, Kubernetes, bare metal, mixed — all with mocked SDKs)
+- **Performance benchmarks** (discovery latency, correlation accuracy, memory footprint, graph query performance)
 
 ---
 
@@ -471,7 +459,7 @@ Results saved to `tests/load/load_test_results.json`.
 ## Performance Benchmarks
 
 ```powershell
-cd signalforge_mvpackend
+cd signalforge_mvp/backend
 .venv\Scripts\python.exe -m pytest tests\performance -v
 ```
 
@@ -502,13 +490,13 @@ See [`AWS_ARCHITECTURE.md`](AWS_ARCHITECTURE.md) for the complete production dep
 - CloudFront CDN
 - Secrets Manager
 - CloudWatch monitoring + alerting
-- Terraform modules in `terraform/modules/signforge/` with EKS and ECS examples
+- Terraform modules in `../terraform/modules/signforge/` with EKS and ECS examples
 
 **Estimated cost:** Dev ~$130/month, Prod ~$400/month.
 
 **Deploy with Terraform:**
 ```bash
-cd terraform/examples/eks-complete
+cd ../terraform/examples/eks-complete
 terraform init
 terraform plan
 terraform apply
@@ -559,8 +547,8 @@ Before deploying SignalForge to production, verify the following:
 | **TLS/SSL** | All external traffic must be encrypted. | Configure ACM certificates on ALB/CloudFront or cert-manager in Kubernetes. |
 | **Monitoring** | You need visibility into latency, errors, and resource usage. | CloudWatch, Prometheus + Grafana, or Datadog. |
 | **Backups** | Incident data is critical. Losing it means losing operational history. | RDS automated snapshots (7-day retention minimum). |
-| **Rate limiting** | Prevents abuse and protects downstream services. | The backend has a built-in 100 RPS limit. Upgrade to Redis-backed for multi-instance. |
-| **RBAC / IAM review** | Least-privilege access prevents lateral movement. | Review the IAM roles in `terraform/modules/signforge/modules/iam/`. |
+| **Rate limiting** | Prevents abuse and protects downstream services. | The backend has a built-in limit of 1,000 requests per 60 s per client IP. Upgrade to Redis-backed for multi-instance. |
+| **RBAC / IAM review** | Least-privilege access prevents lateral movement. | Review the IAM roles in `../terraform/modules/signforge/modules/iam/`. |
 | **Health checks** | Kubernetes and ALB need to know when a pod is unhealthy. | The backend exposes `/health` with deep dependency checks. |
 | **Resource limits** | Prevents a single pod from consuming all node resources. | Set CPU and memory requests/limits in Kubernetes or Docker Compose. |
 | **Read-only root filesystem** | Reduces attack surface by preventing runtime file modifications. | Enable `read_only: true` in Docker Compose or Kubernetes security context. |
@@ -584,7 +572,7 @@ Before deploying SignalForge to production, verify the following:
 - **Event correlation:** 7-strategy matching automatically links telemetry events to discovered services without manual `service_name`
 - **Dependency detection:** Real-time service dependency graph via trace analysis, traffic log parsing, and network scanning
 - **Real-time discovery feed:** WebSocket `/ws/discovery` broadcasts new services, health changes, and dependency detection
-- **Tested:** 341 tests covering anomaly detection, event processing, incident lifecycle, integration, auth, discovery (unit + multi-environment), performance benchmarks, and CI/CD
+- **Tested:** a pytest suite covering anomaly detection, event processing, incident lifecycle, integration, auth, discovery (unit + multi-environment), performance benchmarks, and CI/CD
 - **Load tested:** 47.7 RPS ingest throughput, 784 ms incident detection delay, 13–17 ms API read latency
 - **Performance benchmarks:** Discovery latency <10s, correlation <5ms, graph queries <100ms, memory <50MB, all passing with deterministic data
 - **Frontend reliability:** TypeScript strict mode, build verification, user-facing error states for all API tabs

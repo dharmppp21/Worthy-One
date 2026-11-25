@@ -43,6 +43,8 @@ SignalForge's discovery engine detects the runtime environment and automatically
 
 ### Docker Compose (Local Development)
 
+Opt-in example: the shipped docker-compose.yml uses `docker,config` and does not set `pid: host`.
+
 ```yaml
 # docker-compose.yml
 services:
@@ -65,7 +67,7 @@ services:
 ```bash
 curl http://localhost:8000/services/discovered
 curl http://localhost:8000/services/health
-curl http://localhost:8000/services/dependencies
+curl http://localhost:8000/graph/dependencies
 ```
 
 ---
@@ -110,7 +112,6 @@ kubectl logs deploy/signforge-backend | grep "discovery"
 ```
 
 **What gets discovered:**
-- ECS task metadata via `AWS_CONTAINER_METADATA_URI` (v4 endpoint)
 - AWS Cloud Map service discovery (if configured)
 - Cloud metadata from `169.254.169.254` (instance tags, IAM roles, region)
 - Static config from Secrets Manager or env vars
@@ -148,14 +149,9 @@ export SIGNALFORGE_DISCOVERY_PROVIDERS=process,config,cloud
 | Azure VM | `process,config,cloud` | Same as EC2 |
 | GCP Compute | `process,config,cloud` | Same as EC2 |
 
-**Disable process discovery in containers:**
-```yaml
-# docker-compose.prod.yml
-services:
-  backend:
-    environment:
-      - SIGNALFORGE_DISCOVERY_PROVIDERS=config  # Only static config
-```
+**Disable process discovery in containers:** list providers without `process`,
+e.g. `SIGNALFORGE_DISCOVERY_PROVIDERS=docker,config` (what `docker-compose.yml`
+sets). The VM deploy in `deploy/README.md` turns discovery off entirely.
 
 ---
 
@@ -163,14 +159,12 @@ services:
 
 | Environment Variable | Default | Description |
 |----------------------|---------|-------------|
-| `SIGNALFORGE_DISCOVERY_ENABLED` | `false` | Master switch for discovery |
-| `SIGNALFORGE_DISCOVERY_PROVIDERS` | `auto` | Comma-separated provider list or `auto` |
+| `SIGNALFORGE_DISCOVERY_ENABLED` | `true` | Master switch for discovery |
+| `SIGNALFORGE_DISCOVERY_PROVIDERS` | `(empty = auto-detect)` | Comma-separated provider list |
 | `SIGNALFORGE_DISCOVERY_INTERVAL` | `30` | Discovery run interval in seconds |
-| `SIGNALFORGE_PROBE_INTERVAL` | `15` | Health probe interval in seconds |
 | `SIGNALFORGE_SERVICES` | — | JSON string of static services |
 | `SIGNALFORGE_SERVICES_CONFIG` | — | Path to JSON/YAML config file |
-| `SIGNALFORGE_DISCOVERY_NAMESPACE` | `default` | Kubernetes namespace to scan |
-| `SIGNALFORGE_DISCOVERY_STALE_TIMEOUT` | `120` | Seconds before a service is marked stale |
+| `SIGNALFORGE_K8S_NAMESPACE` | `default` | Kubernetes namespace to scan |
 
 **Static config example (JSON):**
 ```json
@@ -221,7 +215,7 @@ The frontend `DiscoveryEventFeed` component displays these events with color-cod
 1. Check `SIGNALFORGE_DISCOVERY_ENABLED=true`
 2. Check provider-specific prerequisites (Docker socket, K8s RBAC, psutil)
 3. Check logs: `docker logs signforge-backend | grep discovery`
-4. Verify the provider health endpoint: `GET /services/discovery-status`
+4. Verify the provider health endpoint: `GET /services/discovered`
 
 ### Docker discovery fails
 - Ensure `/var/run/docker.sock` is mounted.
