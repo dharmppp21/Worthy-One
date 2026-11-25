@@ -12,6 +12,9 @@
 services:
   backend:
     restart: unless-stopped
+    # Run the built image only: drop the base file's source mount and Docker
+    # socket. Discovery is off here, and a socket mount is root on the host.
+    volumes: !reset []
     environment:
       - DATABASE_URL=postgresql+psycopg2://signalforge:signalforge@postgres:5432/signalforge
       - ENVIRONMENT=production
