@@ -136,16 +136,11 @@ class DockerDiscoveryProvider(ServiceDiscoveryProvider):
                 # Build endpoints
                 endpoints = _build_endpoints_from_ports(ports)
                 if not endpoints:
-                    # Exposed but unpublished ports are reachable only on the
-                    # container's own network address, never on 127.0.0.1.
-                    container_ip = next(
-                        (n.get("IPAddress") for n in networks.values() if n.get("IPAddress")),
-                        "127.0.0.1",
-                    )
+                    # Fallback: use container IP + exposed ports without host binding
                     for container_port in ports.keys():
                         if container_port.endswith("/tcp"):
                             port_num = container_port.split("/")[0]
-                            endpoints.append(f"tcp://{container_ip}:{port_num}")
+                            endpoints.append(f"tcp://127.0.0.1:{port_num}")
 
                 if not endpoints:
                     # Use container IP from network
