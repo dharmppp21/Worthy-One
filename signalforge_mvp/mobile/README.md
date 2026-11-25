@@ -31,8 +31,8 @@ Open **Settings** and set:
 | API key | `sf-api-key-demo` (sent as `X-API-Key`) |
 | Tenant | `demo-company` (stamped on telemetry this app sends) |
 
-It defaults to the live demo deployment; override at build time with
-`EXPO_PUBLIC_SIGNALFORGE_URL` / `_KEY` / `_TENANT`.
+It defaults to a local backend at `http://localhost:8000`; override at build
+time with `EXPO_PUBLIC_SIGNALFORGE_URL` / `_KEY` / `_TENANT`.
 
 > A real device can't reach `localhost` — use your machine's LAN IP, or a public
 > tunnel URL.

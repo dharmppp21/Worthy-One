@@ -120,8 +120,13 @@ def create_app() -> FastAPI:
     )
 
     # CORS — allow local frontend in dev, more restrictive in production
+    # Dev only: the Vite dashboard (5173) and the Expo web build of the
+    # mobile app (8081). Production serves the dashboard same-origin.
     origins = (
-        ["http://127.0.0.1:5173", "http://localhost:5173"]
+        [
+            "http://127.0.0.1:5173", "http://localhost:5173",
+            "http://127.0.0.1:8081", "http://localhost:8081",
+        ]
         if config.is_development()
         else []
     )

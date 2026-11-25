@@ -118,7 +118,7 @@ export default function ConnectScreen() {
             <Pressable
               disabled={sending}
               onPress={() => sendTraffic(true)}
-              style={[styles.btn, { backgroundColor: colors.destructive }, sending && { opacity: 0.5 }]}
+              style={[styles.btn, { flex: 1, backgroundColor: colors.destructive }, sending && { opacity: 0.5 }]}
             >
               <Text style={[styles.btnText, { color: '#fff' }]}>
                 {sending ? 'Sending…' : 'Send failing traffic → incident'}
@@ -157,8 +157,10 @@ const styles = StyleSheet.create({
   },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Inter_500Medium' },
   actions: { flexDirection: 'row', gap: 10 },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  btnGhost: { flex: 0, paddingHorizontal: 18, borderWidth: 1 },
+  btn: { paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
+  // No flex on the ghost button: react-native-web maps `flex: 0` to a 0 basis,
+  // which collapses it to its padding and lets the label spill out.
+  btnGhost: { paddingHorizontal: 18, borderWidth: 1 },
   btnText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
   result: { fontSize: 13, fontFamily: 'Inter_500Medium', lineHeight: 18 },
 });

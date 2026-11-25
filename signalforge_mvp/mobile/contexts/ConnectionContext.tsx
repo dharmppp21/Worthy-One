@@ -5,14 +5,13 @@ import type { Connection } from '@/lib/signalforge';
 const STORAGE_KEY = '@signalforge:connection';
 
 /**
- * Default connection. Points at the live demo so the app works on first launch;
- * override in Settings (or via EXPO_PUBLIC_SIGNALFORGE_* at build time) to aim
- * it at your own SignalForge deployment.
+ * Default connection: a local backend, the same address the web dashboard uses
+ * in development. A phone cannot reach the computer's localhost, so on a device
+ * set your LAN IP or public URL in Settings, or bake one in at build time with
+ * EXPO_PUBLIC_SIGNALFORGE_URL.
  */
 const DEFAULT_CONNECTION: Connection = {
-  baseUrl:
-    process.env.EXPO_PUBLIC_SIGNALFORGE_URL ??
-    'https://decades-college-logo-gratis.trycloudflare.com/api',
+  baseUrl: process.env.EXPO_PUBLIC_SIGNALFORGE_URL ?? 'http://localhost:8000',
   apiKey: process.env.EXPO_PUBLIC_SIGNALFORGE_KEY ?? 'sf-api-key-demo',
   tenant: process.env.EXPO_PUBLIC_SIGNALFORGE_TENANT ?? 'demo-company',
 };

@@ -18,10 +18,10 @@ import { relativeTime } from '@/lib/format';
 import { useConnection } from '@/contexts/ConnectionContext';
 import { listIncidents, type Incident, type Severity } from '@/lib/signalforge';
 
-const SEVERITY_META: Record<Severity, { label: string; key: 'destructive' | 'warning' | 'primary' }> = {
-  critical: { label: 'CRITICAL', key: 'destructive' },
-  warning: { label: 'WARNING', key: 'warning' },
-  info: { label: 'INFO', key: 'primary' },
+const SEVERITY_META: Record<Severity, { label: string; key: 'destructive' | 'warning' | 'primary'; rank: number }> = {
+  critical: { label: 'CRITICAL', key: 'destructive', rank: 0 },
+  warning: { label: 'WARNING', key: 'warning', rank: 1 },
+  info: { label: 'INFO', key: 'primary', rank: 2 },
 };
 
 export default function IncidentsScreen() {
@@ -84,7 +84,10 @@ export default function IncidentsScreen() {
             </Text>
           </View>
         ) : (
-          incidents.map((incident) => (
+          // Critical first, matching the web dashboard; API order within a tier.
+          [...incidents]
+            .sort((a, b) => (SEVERITY_META[a.severity]?.rank ?? 3) - (SEVERITY_META[b.severity]?.rank ?? 3))
+            .map((incident) => (
             <IncidentRow key={incident.id} incident={incident} colors={colors} onPress={openIncident} />
           ))
         )}
