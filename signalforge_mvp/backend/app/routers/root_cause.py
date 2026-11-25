@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
 
 from app.auth import get_current_tenant
 from app.root_cause_engine import rank_root_causes

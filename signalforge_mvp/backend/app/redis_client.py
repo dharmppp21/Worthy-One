@@ -1,5 +1,4 @@
 import json
-import threading
 
 import redis
 
@@ -111,31 +110,6 @@ class RedisPubSub:
             self._client.publish(INCIDENT_PUBSUB_CHANNEL, json.dumps(message))
         except Exception:
             pass
-
-    def start_subscriber(self, callback) -> None:
-        """Start a background thread that listens for incident events.
-
-        The callback receives the parsed message dict.
-        """
-        if not self._available:
-            return
-
-        def _listen():
-            try:
-                pubsub = self._client.pubsub()
-                pubsub.subscribe(INCIDENT_PUBSUB_CHANNEL)
-                for msg in pubsub.listen():
-                    if msg["type"] == "message":
-                        try:
-                            data = json.loads(msg["data"])
-                            callback(data)
-                        except Exception:
-                            pass
-            except Exception:
-                pass
-
-        thread = threading.Thread(target=_listen, daemon=True)
-        thread.start()
 
 
 redis_window = RedisWindowStore(REDIS_URL)

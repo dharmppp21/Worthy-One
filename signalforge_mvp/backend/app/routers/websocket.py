@@ -8,8 +8,6 @@ Redis pub/sub is used as the message bus so multiple backend workers
 can broadcast to all connected clients.
 """
 
-import asyncio
-import json
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect

@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -89,7 +88,6 @@ def maybe_create_incident(
     severity = anomaly.severity
     if event.service_name:
         # Check if this is an infrastructure service by looking up in storage
-        infra_types = {"database", "message_queue", "cache"}
         # We don't have direct service_type lookup here, so we check if the
         # service name contains known infrastructure keywords as a heuristic
         # or if the anomaly title indicates infrastructure

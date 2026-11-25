@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, Optional
+from typing import List
 
 from app.discovery.dependencies.base import BaseDependencyAnalyzer
 from app.discovery.dependencies.models import ServiceDependency

@@ -1,7 +1,6 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
 
 from app.auth import get_current_tenant
-from app.schemas import TelemetryEvent
 from app.storage import store
 
 router = APIRouter(tags=["deployments"])

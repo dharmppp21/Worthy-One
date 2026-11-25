@@ -1,7 +1,5 @@
-from datetime import datetime
 
 from sqlalchemy import Boolean, Column, DateTime, Float, Index, Integer, JSON, String
-from sqlalchemy.orm import declarative_base
 
 from app.database import Base
 

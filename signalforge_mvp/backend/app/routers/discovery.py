@@ -8,19 +8,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal, engine
+from app.database import SessionLocal
 from app.discovery.dependencies.graph_builder import DependencyGraphBuilder
 from app.discovery.dependencies.traffic_analyzer import TrafficAnalyzer
 from app.discovery.dependencies.models import ServiceDependency
 from app.discovery.dependencies.registry import DependencyRegistry
-from app.discovery.dependencies.models import ServiceDependency
-from app.discovery.dependencies.registry import DependencyRegistry
 from app.discovery.dependencies.trace_analyzer import TraceAnalyzer
 from app.discovery.engine import DiscoveryEngine
-from app.discovery.models import DiscoveredService
 from app.discovery.registry import ServiceRegistry
 from app.discovery.probing import ServiceProber
-from app.models import DiscoveredServiceDB, ServiceHealthDB
+from app.models import ServiceHealthDB
 
 router = APIRouter(prefix="/services", tags=["discovery"])
 

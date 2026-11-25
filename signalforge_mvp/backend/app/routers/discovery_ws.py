@@ -13,7 +13,7 @@ import asyncio
 import json
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Header, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from app.auth import get_current_tenant_optional
 from app.discovery.dependencies.models import ServiceDependency

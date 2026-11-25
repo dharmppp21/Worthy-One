@@ -8,7 +8,6 @@ from the topic, with retries and dead-letter handling.
 """
 
 import json
-import threading
 import time
 from typing import Any
 
@@ -30,7 +29,7 @@ class KafkaClient:
 
     def _init(self) -> None:
         try:
-            from kafka import KafkaProducer, KafkaConsumer
+            from kafka import KafkaProducer
             self._producer = KafkaProducer(
                 bootstrap_servers=KAFKA_BROKERS,
                 value_serializer=lambda v: json.dumps(v).encode("utf-8"),
@@ -41,7 +40,7 @@ class KafkaClient:
             # Test connectivity by sending a metadata request
             self._producer._wait_on_metadata(TELEMETRY_TOPIC)
             self._available = True
-        except Exception as exc:
+        except Exception:
             self._available = False
             self._producer = None
 

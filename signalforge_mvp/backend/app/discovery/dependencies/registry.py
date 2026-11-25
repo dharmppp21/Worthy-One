@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -27,7 +27,6 @@ class DependencyRegistry:
             db_session: SQLAlchemy ORM session.
         """
         self._db: Session = db_session
-        self._cache: Dict[str, ServiceDependency] = {}
 
     # ------------------------------------------------------------------
     # Helper methods
@@ -72,18 +71,6 @@ class DependencyRegistry:
             discovery_sources=db_obj.discovery_sources or [],
         )
 
-    def _sync_cache(self, dep: ServiceDependency) -> None:
-        """Upsert a dependency into the in-memory cache."""
-        key = f"{dep.source_service_id}::{dep.target_service_id}"
-        self._cache[key] = dep
-
-    def _refresh_cache(self) -> None:
-        """Load all dependencies from DB into the cache."""
-        self._cache = {}
-        for db_obj in self._db.query(ServiceDependencyDB).all():
-            key = f"{db_obj.source_service_id}::{db_obj.target_service_id}"
-            self._cache[key] = self._to_model(db_obj)
-
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -94,7 +81,6 @@ class DependencyRegistry:
         Returns:
             True if the dependency was newly created, False if it was updated.
         """
-        key = f"{dep.source_service_id}::{dep.target_service_id}"
         existing = (
             self._db.query(ServiceDependencyDB)
             .filter_by(
@@ -130,14 +116,6 @@ class DependencyRegistry:
             self._db.refresh(db_obj)
             is_new = True
 
-        self._cache[key] = self._to_model(
-            self._db.query(ServiceDependencyDB)
-            .filter_by(
-                source_service_id=dep.source_service_id,
-                target_service_id=dep.target_service_id,
-            )
-            .first()
-        )
         return is_new
 
     def get_dependencies(
@@ -155,10 +133,6 @@ class DependencyRegistry:
 
         deps = [self._to_model(db_obj) for db_obj in query.all()]
         deps = [d for d in deps if d.confidence_score >= min_confidence]
-
-        # Sync cache
-        for d in deps:
-            self._cache[f"{d.source_service_id}::{d.target_service_id}"] = d
         return deps
 
     def get_all_dependencies(self) -> List[ServiceDependency]:
@@ -185,8 +159,6 @@ class DependencyRegistry:
 
         count = 0
         for db_obj in stale:
-            key = f"{db_obj.source_service_id}::{db_obj.target_service_id}"
-            self._cache.pop(key, None)
             self._db.delete(db_obj)
             count += 1
 

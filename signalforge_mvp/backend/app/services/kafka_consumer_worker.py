@@ -14,7 +14,6 @@ Why this architecture matters for production:
   picks up its partitions. No events are lost (assuming retention).
 """
 
-import json
 import logging
 import threading
 import time
