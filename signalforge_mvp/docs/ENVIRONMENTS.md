@@ -142,7 +142,7 @@ export SIGNALFORGE_DISCOVERY_PROVIDERS=process,config,cloud
 | Environment | Recommended Providers | Why |
 |-------------|----------------------|-----|
 | Docker Compose (dev) | `docker,config,process` | Full visibility, local dev convenience |
-| Docker Compose (prod) | `docker,config` | `process` disabled for security |
+| Docker Compose (prod) | `config` | No Docker socket or `process` access in production; the VM deploy turns discovery off |
 | Kubernetes | `kubernetes,config,cloud` | Native pod/service discovery, cloud tags |
 | AWS ECS | `cloud,config` | No container/process access in Fargate |
 | AWS EC2 | `process,config,cloud` | VM-level process discovery, cloud metadata |
