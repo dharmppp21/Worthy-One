@@ -1,6 +1,6 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool, create_engine
+from sqlalchemy import pool, create_engine
 
 from alembic import context
 
@@ -20,8 +20,10 @@ from app.models import DiscoveredServiceDB, ServiceHealthDB  # noqa: E402, F401
 # access to the values within the .ini file in use.
 config = context.config
 
-# Interpret the config file for Python logging.
-if config.config_file_name is not None:
+# Interpret the config file for Python logging, but only for the alembic CLI.
+# When the app runs migrations at startup, fileConfig would disable every
+# logger that already exists (uvicorn's and the app's), silencing all logs.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name)
 
 # target_metadata for autogenerate support

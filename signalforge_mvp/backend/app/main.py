@@ -68,6 +68,7 @@ def run_migrations() -> None:
     # ultimately sources the URL from app.config, but setting it here avoids a
     # misleading hardcoded value in the ini config.
     alembic_cfg.set_main_option("sqlalchemy.url", config.DATABASE_URL)
+    alembic_cfg.attributes["configure_logger"] = False  # keep the app's logging
     command.upgrade(alembic_cfg, "head")
 
 
