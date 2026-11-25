@@ -6,12 +6,14 @@ and easy to document.
 """
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load backend/.env before the Config class below reads os.environ. Real
-# environment variables still win: load_dotenv never overrides them.
-load_dotenv()
+# Load backend/.env (and only that file) before the Config class below reads
+# os.environ. Real environment variables still win: load_dotenv never
+# overrides them.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 # Dev-only fallback API keys. In production, keys MUST come from the
 # SIGNALFORGE_API_KEYS env var; if it is unset there we fail closed (no keys),
