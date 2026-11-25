@@ -55,6 +55,9 @@ function severityIcon(severity: string): string {
   }
 }
 
+/** Triage order: most severe first. Sort is stable, so the API's newest-first order breaks ties. */
+const SEVERITY_RANK: Record<string, number> = { critical: 0, warning: 1, info: 2 };
+
 function timelineIcon(eventType: string): string {
   switch (eventType) {
     case "created": return "🚨";
@@ -323,6 +326,8 @@ function RootCausePanel({ serviceName }: { serviceName: string }) {
   }
 
   const topHypothesis = data.hypotheses[0];
+  // A 0/100 suspect has no evidence behind it; listing it is noise.
+  const alternatives = data.hypotheses.slice(1).filter((h) => h.total_score > 0);
 
   return (
     <div className="detail-section">
@@ -361,10 +366,10 @@ function RootCausePanel({ serviceName }: { serviceName: string }) {
           ))}
       </div>
 
-      {data.hypotheses.length > 1 && (
+      {alternatives.length > 0 && (
         <div className="root-cause-alternatives">
           <h5>Alternative hypotheses</h5>
-          {data.hypotheses.slice(1).map((h) => (
+          {alternatives.map((h) => (
             <div key={h.rank} className={`root-cause-alt confidence-${h.confidence}`}>
               <span className="root-cause-alt-rank">#{h.rank}</span>
               <span className="root-cause-alt-service">{h.service_name}</span>
@@ -481,6 +486,19 @@ function IncidentDetail({
                 {incident.status}
               </span>
             </div>
+            {/* In the sticky header so the responder's actions never scroll away. */}
+            <div className="status-actions">
+              {(["investigating", "mitigated", "resolved"] as const).map((status) => (
+                <button
+                  key={status}
+                  className={`status-action-btn ${incident.status === status ? "active" : ""}`}
+                  onClick={() => onStatusUpdate(status)}
+                  disabled={incident.status === status}
+                >
+                  Mark {status}
+                </button>
+              ))}
+            </div>
           </div>
           <button className="close-btn" onClick={onClose} aria-label="Close">
             ✕
@@ -491,11 +509,6 @@ function IncidentDetail({
           <div className="detail-section">
             <h4>Summary</h4>
             <p>{incident.summary}</p>
-          </div>
-
-          <div className="detail-section">
-            <h4>Service</h4>
-            <p className="service-tag">{incident.service_name}</p>
           </div>
 
           <RelatedRunbooks serviceName={incident.service_name} />
@@ -517,22 +530,6 @@ function IncidentDetail({
             <div className="timeline">
               {incident.timeline.map((entry, index) => (
                 <TimelineEntry key={index} entry={entry} />
-              ))}
-            </div>
-          </div>
-
-          <div className="detail-section">
-            <h4>Status Actions</h4>
-            <div className="status-actions">
-              {(["investigating", "mitigated", "resolved"] as const).map((status) => (
-                <button
-                  key={status}
-                  className={`status-action-btn ${incident.status === status ? "active" : ""}`}
-                  onClick={() => onStatusUpdate(status)}
-                  disabled={incident.status === status}
-                >
-                  Mark {status}
-                </button>
               ))}
             </div>
           </div>
@@ -929,7 +926,9 @@ function Dashboard() {
 
           {!isLoading && !error && incidents && incidents.length > 0 && (
             <section className="incident-grid">
-              {incidents.map((incident) => (
+              {[...incidents]
+                .sort((a, b) => (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3))
+                .map((incident) => (
                 <IncidentCard
                   key={incident.id}
                   incident={incident}

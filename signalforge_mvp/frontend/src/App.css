@@ -540,6 +540,10 @@ h1 {
   flex-wrap: wrap;
 }
 
+.detail-panel-title .status-actions {
+  margin-top: 12px;
+}
+
 .status-action-btn {
   padding: 8px 16px;
   border-radius: 6px;

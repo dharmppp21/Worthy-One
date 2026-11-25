@@ -113,7 +113,7 @@ export type Runbook = {
   updated_at: string;
 };
 
-/* ─── Topology / Discovery Types (re-exported from api.ts for convenience) ─── */
+/* ─── Topology / Discovery Types ─── */
 export type DiscoveredService = {
   service_id: string;
   service_name: string;
@@ -131,9 +131,9 @@ export type ServiceHealth = {
   service_id: string;
   service_name: string;
   status: "up" | "down" | "unknown";
-  last_probe_at: string;
-  uptime_percentage: number;
-  response_time_ms: number;
+  last_probed_at: string | null;
+  uptime_percentage: number | null;
+  response_time_ms: number | null;
 };
 
 export type AutoDependencyEdge = {

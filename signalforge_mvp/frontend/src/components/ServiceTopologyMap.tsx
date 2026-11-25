@@ -66,7 +66,7 @@ function ServiceNode({ data }: { data: any }) {
       <div style={{ fontSize: 20, marginBottom: 4 }}>{icon}</div>
       <div style={{ fontWeight: 600, color: "#1f2937" }}>{svc.service_name}</div>
       <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>
-        {svc.service_type} · {health?.uptime_percentage !== undefined ? `${health.uptime_percentage.toFixed(0)}%` : "?"}
+        {svc.service_type} · {health?.uptime_percentage != null ? `${health.uptime_percentage.toFixed(0)}%` : "?"}
       </div>
       <Handle type="source" position={Position.Bottom} style={{ opacity: 0 }} />
     </div>

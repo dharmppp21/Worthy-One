@@ -10,7 +10,7 @@ function formatDate(iso: string): string {
 }
 
 function uptimePercent(svc: DiscoveredService, health?: ServiceHealth) {
-  if (health?.uptime_percentage !== undefined) return `${health.uptime_percentage.toFixed(1)}%`;
+  if (health?.uptime_percentage != null) return `${health.uptime_percentage.toFixed(1)}%`;
   const first = new Date(svc.first_seen_at).getTime();
   const now = Date.now();
   const total = now - first;
@@ -116,7 +116,7 @@ export default function ServiceDetailsPanel({
                   <h4>Health</h4>
                   <p><strong>Status:</strong> {health.status}</p>
                   <p><strong>Response time:</strong> {health.response_time_ms?.toFixed(1) ?? "?"} ms</p>
-                  <p><strong>Last probe:</strong> {formatDate(health.last_probe_at)}</p>
+                  <p><strong>Last probe:</strong> {health.last_probed_at ? formatDate(health.last_probed_at) : "Never"}</p>
                 </div>
               )}
             </>
