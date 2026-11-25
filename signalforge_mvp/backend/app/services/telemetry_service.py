@@ -2,11 +2,6 @@ import asyncio
 from datetime import datetime, timezone
 from fastapi import HTTPException
 
-from app.services.event_processor import event_processor
-
-
-from app.anomaly import analyze_service_window
-from app.incident_engine import maybe_create_incident
 from app.remediation import propose_rollback
 from app.routers.websocket import broadcast_incident_event
 from app.schemas import (
@@ -14,27 +9,10 @@ from app.schemas import (
     IncidentStatusUpdate,
     IncidentTimelineEntry,
     IncidentTimelineEvent,
-    IngestResponse,
     RemediationDecision,
     RemediationProposal,
-    TelemetryEvent,
 )
 from app.storage import store
-
-
-def ingest_telemetry_event(event: TelemetryEvent) -> IngestResponse:
-    """Sync fallback: run the full pipeline inline.
-
-    Called by the API when the stream is unavailable, or by the worker
-    consumer. Delegates to EventProcessor, which owns the pipeline.
-    """
-    result = event_processor.process(event)
-    return IngestResponse(
-        accepted=result["accepted"],
-        event_id=result["event_id"],
-        duplicate=result["duplicate"],
-        mode="sync",
-    )
 
 
 def list_recent_events(tenant_id: str, limit: int = 50) -> dict:
@@ -57,8 +35,10 @@ def list_uncorrelated_events(tenant_id: str, limit: int = 50, offset: int = 0) -
     }
 
 
-def list_current_incidents(tenant_id: str) -> dict:
+def list_current_incidents(tenant_id: str, service_name: str | None = None) -> dict:
     incidents = store.list_incidents(tenant_id=tenant_id)
+    if service_name:
+        incidents = [i for i in incidents if i.service_name == service_name]
     return {"count": len(incidents), "incidents": incidents}
 
 

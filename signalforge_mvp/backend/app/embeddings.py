@@ -5,8 +5,8 @@ falls back to None. When no embedding service is available, the search
 router transparently falls back to the existing keyword search.
 """
 
-import hashlib
 import logging
+import warnings
 from typing import Any
 
 from app.config import config
@@ -71,32 +71,6 @@ class EmbeddingService:
                 return self._local_model.encode(text).tolist()
             except Exception as exc:
                 warnings.warn(f"Local embedding failed: {exc}", stacklevel=2)
-                return None
-
-        return None
-
-    def embed_batch(self, texts: list[str]) -> list[list[float]] | None:
-        if not self._mode:
-            return None
-
-        if self._mode == "openai" and self._openai_client:
-            try:
-                trimmed = [t[:8192] for t in texts]
-                resp = self._openai_client.embeddings.create(
-                    model="text-embedding-3-small",
-                    input=trimmed,
-                )
-                return [d.embedding for d in resp.data]
-            except Exception as exc:
-                warnings.warn(f"OpenAI batch embedding failed: {exc}", stacklevel=2)
-                return None
-
-        if self._mode == "local" and self._local_model:
-            try:
-                embeddings = self._local_model.encode(texts)
-                return [e.tolist() for e in embeddings]
-            except Exception as exc:
-                warnings.warn(f"Local batch embedding failed: {exc}", stacklevel=2)
                 return None
 
         return None

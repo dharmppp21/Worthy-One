@@ -84,7 +84,7 @@ Evidence:
 Analyze this incident and produce a structured JSON response with exactly these fields:
 - summary: A concise 1-2 sentence overview of what happened based ONLY on the evidence.
 - likely_causes: A list of 2-3 possible root causes, each as a short string. Rank from most to least likely.
-- evidence_points: A list of objects, each with {type, description, source}. Each point must reference specific evidence above.
+- evidence_points: A list of objects, each with {{type, description, source}}. Each point must reference specific evidence above.
 - suggested_actions: A list of 2-4 concrete remediation steps, each as a short string.
 - confidence: "high" if the evidence is clear and specific, "medium" if partial, "low" if sparse.
 
@@ -255,6 +255,12 @@ class MockProvider(AIProvider):
             suggested_actions=suggested_actions,
             confidence=confidence,
             generated_by=self.name,
+            # The default disclaimer says an AI model wrote this; for the
+            # rule-based fallback that would be false.
+            disclaimer=(
+                "Rule-based summary: no AI model is configured. "
+                "Verify against system evidence; it is not the source of truth."
+            ),
             generated_at=datetime.now(timezone.utc),
         )
 

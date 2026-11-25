@@ -64,6 +64,27 @@ def test_history_dimension_uses_past_resolution():
     assert "rolled back to v1" in top.recommended_action
 
 
+def test_history_never_reads_another_tenants_incidents():
+    store.reset()
+    anomaly = _anomaly()
+    # Another tenant resolved an incident on a same-named service, with a note.
+    theirs = _event(1).model_copy(update={"tenant_id": "other-co", "event_id": "rc-other-tenant-1"})
+    past = maybe_create_incident(theirs, anomaly, [theirs])
+    update_incident_status(
+        past.id,
+        IncidentStatusUpdate(status=IncidentStatus.resolved, actor="them", note="their private fix"),
+        tenant_id="other-co",
+    )
+    # This tenant has its own open incident and no history.
+    assert maybe_create_incident(_event(2), anomaly, [_event(2)]) is not None
+
+    top = rank_root_causes("payment-service", tenant_id="demo-company").hypotheses[0]
+    history = next(e for e in top.evidence if e.type == "history")
+    assert history.score == 0
+    assert "their private fix" not in top.recommended_action
+    assert "their private fix" not in history.reason
+
+
 def test_history_dimension_empty_without_past_incident():
     store.reset()
     maybe_create_incident(_event(1), _anomaly(), [_event(1)])  # open, never resolved

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from sqlalchemy import text, func
+from sqlalchemy import text
 
 from app.database import SessionLocal
 from app.models import IncidentModel, RunbookModel, TelemetryEventModel
@@ -34,17 +34,6 @@ def _within_cooldown(resolved_at: datetime | None, now: datetime) -> bool:
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
     return (now - resolved_at) < INCIDENT_REOPEN_COOLDOWN
-
-
-def _pgvector_available(session) -> bool:
-    """Check if pgvector extension is available in the current database."""
-    try:
-        result = session.execute(
-            text("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')")
-        ).scalar()
-        return bool(result)
-    except Exception:
-        return False
 
 
 class DatabaseStore:
@@ -519,19 +508,6 @@ class DatabaseStore:
             except Exception:
                 return []
 
-    def get_runbook_for_service(self, tenant_id: str, service_name: str) -> Runbook | None:
-        """Return the most recent runbook for a specific service."""
-        with self._session_factory() as session:
-            row = (
-                session.query(RunbookModel)
-                .filter_by(tenant_id=tenant_id, service_name=service_name)
-                .order_by(RunbookModel.created_at.desc())
-                .first()
-            )
-            if row is None:
-                return None
-            return self._to_runbook(row)
-
     # ─────────── Root Cause Evidence Gathering ───────────
 
     def get_recent_error_logs(
@@ -583,14 +559,15 @@ class DatabaseStore:
                         results.append(self._to_event(row))
             return results
 
-    def get_callees(self, service_name: str) -> list[str]:
-        """Return list of services called by the given service."""
+    def get_callees(self, service_name: str, tenant_id: str | None = None) -> list[str]:
+        """Return list of services called by the given service (within a tenant)."""
         with self._session_factory() as session:
-            rows = (
-                session.query(TelemetryEventModel)
-                .filter_by(event_type="trace", name="service_call")
-                .all()
+            query = session.query(TelemetryEventModel).filter_by(
+                event_type="trace", name="service_call"
             )
+            if tenant_id is not None:
+                query = query.filter_by(tenant_id=tenant_id)
+            rows = query.all()
             callees = set()
             for row in rows:
                 attrs = row.attributes or {}

@@ -14,8 +14,10 @@ router = APIRouter(tags=["incidents"])
 
 
 @router.get("/incidents")
-def list_incidents(tenant_id: str = Depends(get_current_tenant)) -> dict:
-    return list_current_incidents(tenant_id=tenant_id)
+def list_incidents(
+    service_name: str | None = None, tenant_id: str = Depends(get_current_tenant)
+) -> dict:
+    return list_current_incidents(tenant_id=tenant_id, service_name=service_name)
 
 
 @router.get("/incidents/{incident_id}", response_model=Incident)

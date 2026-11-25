@@ -1,5 +1,4 @@
-from fastapi import APIRouter, Depends
-from typing import Optional
+from fastapi import APIRouter, Depends, Query
 
 from app.auth import get_current_tenant
 from app.services.telemetry_service import list_recent_events, list_uncorrelated_events
@@ -8,8 +7,10 @@ router = APIRouter(tags=["telemetry"])
 
 
 @router.get("/events")
-def list_events(tenant_id: str = Depends(get_current_tenant)) -> dict:
-    return list_recent_events(tenant_id=tenant_id)
+def list_events(
+    limit: int = Query(50, ge=1, le=500), tenant_id: str = Depends(get_current_tenant)
+) -> dict:
+    return list_recent_events(tenant_id=tenant_id, limit=limit)
 
 
 @router.get("/events/uncorrelated")

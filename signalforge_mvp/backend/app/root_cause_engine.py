@@ -10,7 +10,7 @@ Scores each service by combining evidence from:
 Each score has a clear, explainable rule. No LLM required.
 """
 
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from typing import Any
 
 from app.schemas import RootCauseEvidence, RootCauseHypothesis, RootCauseResponse
@@ -116,7 +116,7 @@ def _score_trace_dependency_impact(
     tenant_id: str, service_name: str
 ) -> tuple[int, str, str | None]:
     """Score based on downstream service failures and cascading impact."""
-    callees = store.get_callees(service_name)
+    callees = store.get_callees(service_name, tenant_id)
     if not callees:
         return 0, f"{service_name} has no downstream service dependencies.", None
 
@@ -146,9 +146,9 @@ def _score_trace_dependency_impact(
     return score, reason, None
 
 
-def _recent_resolved_incident(service_name: str):
+def _recent_resolved_incident(service_name: str, tenant_id: str):
     """Most recent resolved incident for this service (newest first), or None."""
-    for incident in store.list_incidents():
+    for incident in store.list_incidents(tenant_id=tenant_id):
         if incident.service_name == service_name and incident.status.value == "resolved":
             return incident
     return None
@@ -165,13 +165,15 @@ def _resolution_note(incident) -> str | None:
     return None
 
 
-def _score_history(service_name: str, current_title: str) -> tuple[int, str, str | None, str | None]:
+def _score_history(
+    service_name: str, current_title: str, tenant_id: str
+) -> tuple[int, str, str | None, str | None]:
     """Score from prior resolved incidents and runbooks for this service.
 
     Returns (score, reason, details, resolution_hint). resolution_hint — how a
     similar past incident was resolved — drives a concrete recommendation.
     """
-    past = _recent_resolved_incident(service_name)
+    past = _recent_resolved_incident(service_name, tenant_id)
     if past is not None:
         resolution = _resolution_note(past)
         matches = bool(current_title) and past.title == current_title
@@ -182,7 +184,7 @@ def _score_history(service_name: str, current_title: str) -> tuple[int, str, str
         reason += "."
         return score, reason, f"Prior resolved incident: {past.title}", resolution
 
-    runbooks = store.list_runbooks(service_name=service_name)
+    runbooks = store.list_runbooks(tenant_id=tenant_id, service_name=service_name)
     if runbooks:
         return 5, f"Runbook available: '{runbooks[0].title}'.", None, None
 
@@ -215,7 +217,7 @@ def rank_root_causes(service_name: str, tenant_id: str = "default") -> RootCause
     Scores the primary service and its downstream callees, then ranks
     all hypotheses by total score descending.
     """
-    services_to_analyze = [service_name] + store.get_callees(service_name)
+    services_to_analyze = [service_name] + store.get_callees(service_name, tenant_id)
     hypotheses: list[RootCauseHypothesis] = []
 
     for svc in services_to_analyze:
@@ -227,7 +229,7 @@ def rank_root_causes(service_name: str, tenant_id: str = "default") -> RootCause
         current_title = ""
         if svc == service_name:
             open_incidents = [
-                i for i in store.list_incidents()
+                i for i in store.list_incidents(tenant_id=tenant_id)
                 if i.service_name == svc and i.status.value != "resolved"
             ]
             if open_incidents:
@@ -238,7 +240,7 @@ def rank_root_causes(service_name: str, tenant_id: str = "default") -> RootCause
         dep_score, dep_reason, dep_detail = _score_deployment_recency(tenant_id, svc)
         log_score, log_reason, log_detail = _score_error_log_frequency(tenant_id, svc)
         trace_score, trace_reason, trace_detail = _score_trace_dependency_impact(tenant_id, svc)
-        hist_score, hist_reason, hist_detail, resolution_hint = _score_history(svc, current_title)
+        hist_score, hist_reason, hist_detail, resolution_hint = _score_history(svc, current_title, tenant_id)
 
         total_score = dep_score + anom_score + log_score + trace_score + hist_score
 

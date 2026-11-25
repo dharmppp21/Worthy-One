@@ -276,7 +276,7 @@ async def test_discover_no_docker_running(provider):
 
 @pytest.mark.asyncio
 async def test_discover_no_bindings_fallback(provider):
-    """If no host bindings, fall back to exposed port numbers."""
+    """If no host bindings, use the container's network IP with the exposed port."""
     container = _make_mock_container(
         name="/cache_1",
         image_name="redis:latest",
@@ -295,7 +295,9 @@ async def test_discover_no_bindings_fallback(provider):
         result = await provider.discover()
 
     assert len(result) == 1
-    assert result[0].endpoints == ["tcp://127.0.0.1:6379"]
+    # 127.0.0.1 would point a containerised prober at itself; the default mock
+    # network gives this container 172.17.0.2.
+    assert result[0].endpoints == ["tcp://172.17.0.2:6379"]
 
 
 @pytest.mark.asyncio
