@@ -23,6 +23,8 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail},
+        # Keep headers the raiser set (WWW-Authenticate on 401, Retry-After on 429).
+        headers=getattr(exc, "headers", None),
     )
 
 
