@@ -21,7 +21,7 @@ Pipeline stages:
 """
 
 import logging
-from typing import Optional, Set
+from typing import Optional
 
 from app.anomaly import analyze_service_window
 from app.discovery.correlation import EventServiceCorrelator
@@ -46,7 +46,6 @@ class EventProcessor:
                 events to discovered services. If None, no correlation is attempted.
         """
         self._correlator = correlator
-        self._known_service_names: Set[str] = set()
 
     def set_correlator(self, correlator: Optional[EventServiceCorrelator]) -> None:
         """Set or update the correlator after initialization."""
@@ -85,17 +84,12 @@ class EventProcessor:
     def _correlate_event(self, event: TelemetryEvent) -> None:
         """Attempt to correlate the event to a discovered service.
 
-        If correlation succeeds, updates event.service_name and event.tenant_id.
+        If correlation succeeds, updates event.service_name. The tenant never
+        changes: it comes from the API key that sent the event, and letting a
+        discovered service's metadata rewrite it would move one tenant's
+        telemetry into another tenant's incidents.
         If correlation fails, marks event as uncorrelated.
         """
-        # Check if service_name is already known
-        if event.service_name and event.service_name.lower() in self._known_service_names:
-            event.correlation_metadata = CorrelationMetadata(
-                strategy="exact_name", confidence=1.0, candidate_count=1
-            )
-            return
-
-        # Attempt correlation
         result = self._correlator.correlate(event)
 
         event.correlation_metadata = CorrelationMetadata(
@@ -107,8 +101,6 @@ class EventProcessor:
 
         if result.service_name:
             event.service_name = result.service_name
-            if result.tenant_id:
-                event.tenant_id = result.tenant_id
             logger.info(
                 "Correlated event %s to service %s via %s (confidence=%.2f)",
                 event.event_id,
@@ -125,8 +117,10 @@ class EventProcessor:
                 )
         else:
             event.uncorrelated = True
-            logger.warning(
-                "Failed to correlate event %s to any known service",
+            # Normal for any service discovery hasn't seen (e.g. OTLP-only
+            # services), so not a warning: it fired for every such event.
+            logger.debug(
+                "Event %s did not match any discovered service",
                 event.event_id,
             )
 

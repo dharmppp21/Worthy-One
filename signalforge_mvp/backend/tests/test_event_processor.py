@@ -94,3 +94,19 @@ def test_process_pipeline_stores_events_in_redis_hot_state():
     recent = store.get_recent_events(event.tenant_id, event.service_name)
     assert len(recent) >= 1
     assert any(e.event_id == event.event_id for e in recent)
+
+
+def test_correlation_never_moves_an_event_to_another_tenant():
+    # A discovered service's metadata may carry a tenant; the API key's tenant
+    # must still win, or a label could inject telemetry into another tenant.
+    from app.discovery.correlation import CorrelationResult
+    from app.services.event_processor import EventProcessor
+
+    class _Correlator:
+        def correlate(self, event):
+            return CorrelationResult(service_name="checkout", tenant_id="other-co", confidence=0.9, strategy="host")
+
+    event = make_event(900)
+    EventProcessor(correlator=_Correlator())._correlate_event(event)
+    assert event.service_name == "checkout"
+    assert event.tenant_id == "demo-company"
