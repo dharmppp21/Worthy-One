@@ -26,7 +26,6 @@ router = APIRouter(prefix="/services", tags=["discovery"], dependencies=[Depends
 
 # Module-level engine, registry, graph builder, and prober (created once per app lifetime)
 _discovery_engine: Optional[DiscoveryEngine] = None
-_service_registry: Optional[ServiceRegistry] = None
 _graph_builder: Optional[DependencyGraphBuilder] = None
 _prober: Optional[ServiceProber] = None
 
@@ -80,14 +79,6 @@ def get_db() -> Session:
         yield db
     finally:
         db.close()
-
-
-def _get_registry() -> ServiceRegistry:
-    global _service_registry
-    if _service_registry is None:
-        session = SessionLocal()
-        _service_registry = ServiceRegistry(db_session=session)
-    return _service_registry
 
 
 def set_discovery_engine(engine: DiscoveryEngine) -> None:

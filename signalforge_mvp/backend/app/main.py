@@ -24,7 +24,7 @@ from app.routers import (
 )
 from app.routers import discovery as discovery_router
 from app.routers import discovery_ws
-from app.database import SessionLocal
+from app.database import BackgroundSession
 from app.services.kafka_consumer_worker import start_consumer_worker
 
 from app.discovery.dependencies.graph_builder import DependencyGraphBuilder
@@ -176,7 +176,7 @@ def create_app() -> FastAPI:
     # ------------------------------------------------------------------
     configurator = AutoConfigurator()
     if configurator.enabled:
-        db_session = SessionLocal()
+        db_session = BackgroundSession()
         try:
             registry = ServiceRegistry(db_session=db_session)
             engine = DiscoveryEngine(registry=registry)
@@ -218,7 +218,11 @@ def create_app() -> FastAPI:
             # ------------------------------------------------------------------
             # Event Correlator Setup
             # ------------------------------------------------------------------
-            correlator = EventServiceCorrelator(registry=registry)
+            # Its own session: correlate() runs on request threads, while the
+            # registry above is used by background tasks on the event loop.
+            correlator = EventServiceCorrelator(
+                registry=ServiceRegistry(db_session=BackgroundSession())
+            )
             event_processor.set_correlator(correlator)
 
             # ------------------------------------------------------------------

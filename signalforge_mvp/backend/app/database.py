@@ -17,6 +17,13 @@ else:
     engine = create_engine(DATABASE_URL, future=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# For sessions kept open across background cycles (the discovery registry): in
+# autocommit mode a read never leaves the connection "idle in transaction",
+# holding table locks until the next write happens to commit.
+BackgroundSession = sessionmaker(
+    autoflush=False, bind=engine.execution_options(isolation_level="AUTOCOMMIT")
+)
 Base = declarative_base()
 
 

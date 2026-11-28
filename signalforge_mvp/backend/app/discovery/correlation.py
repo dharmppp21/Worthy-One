@@ -7,6 +7,7 @@ the client to specify ``service_name``.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any, Dict, List, Optional
 
 from app.discovery.models import DiscoveredService
@@ -57,6 +58,9 @@ class EventServiceCorrelator:
             registry: ServiceRegistry for looking up known services.
         """
         self._registry = registry
+        # correlate() runs on request threads and a SQLAlchemy Session is not
+        # thread-safe, so lookups through the registry take turns.
+        self._lock = threading.Lock()
 
     def correlate(self, event: TelemetryEvent) -> CorrelationResult:
         """Attempt to correlate an event to a discovered service.
@@ -69,7 +73,8 @@ class EventServiceCorrelator:
             CorrelationResult with service_id, confidence, and strategy used.
         """
         attrs = event.attributes or {}
-        services = self._registry.list_services(active_only=True)
+        with self._lock:
+            services = self._registry.list_services(active_only=True)
 
         # Strategy 1: Exact service name match
         if event.service_name:
