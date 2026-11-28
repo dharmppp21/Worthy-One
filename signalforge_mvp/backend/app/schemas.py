@@ -230,13 +230,14 @@ class ServiceGraphResponse(BaseModel):
 
 
 class RunbookCreate(BaseModel):
-    tenant_id: str = Field(min_length=1)
+    # No tenant_id: the API key decides the tenant. A body value used to be
+    # required and then ignored; clients that still send one are unaffected.
     service_name: str = Field(min_length=1)
     title: str = Field(min_length=1, max_length=512)
     description: str = Field(min_length=1, max_length=2048)
     steps: list[str] = Field(default_factory=list)
 
-    @field_validator("tenant_id", "service_name", "title")
+    @field_validator("service_name", "title")
     @classmethod
     def strip_required_strings(cls, value: str) -> str:
         cleaned = value.strip()

@@ -24,7 +24,9 @@ def search_knowledge(
     if semantic and embedding_service.is_available():
         query_embedding = embedding_service.embed(q)
         if query_embedding:
-            semantic_results = store.semantic_search(query_embedding, limit=20)
+            # ponytail: ranks the top 100 across all tenants, then keeps this
+            # tenant's hits; filter by tenant in SQL if tenants grow large.
+            semantic_results = store.semantic_search(query_embedding, limit=100)
             if semantic_results:
                 results: list[SearchResultItem] = []
                 for sr in semantic_results:
@@ -58,7 +60,10 @@ def search_knowledge(
                                     created_at=rb.created_at,
                                 )
                             )
-                return SearchResponse(query=q, results=results)
+                # Every hit may belong to other tenants; then keyword search
+                # below still gets a chance instead of returning nothing.
+                if results:
+                    return SearchResponse(query=q, results=results)
 
     # Fallback to keyword search
     incidents = store.search_incidents(q, tenant_id=tenant_id)

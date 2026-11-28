@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
 
 from app.auth import get_current_tenant
 from app.ai_triage import ai_triage_incident
@@ -21,9 +21,7 @@ def get_ai_triage(incident_id: str, tenant_id: str = Depends(get_current_tenant)
 
     Falls back to a deterministic mock provider if OpenAI is not available.
     """
-    try:
-        incident = get_incident_detail(incident_id, tenant_id=tenant_id)
-    except Exception as exc:
-        raise HTTPException(status_code=404, detail=f"Incident not found: {exc}")
-
+    # get_incident_detail raises its own 404. Anything else is a real error and
+    # goes to the generic 500 handler, instead of a 404 quoting the exception.
+    incident = get_incident_detail(incident_id, tenant_id=tenant_id)
     return ai_triage_incident(incident)

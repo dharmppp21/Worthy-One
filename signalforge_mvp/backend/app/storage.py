@@ -244,11 +244,15 @@ class DatabaseStore:
             )
             return [self._to_incident(r) for r in rows]
 
-    def list_events(self, tenant_id: str | None = None, limit: int = 50) -> list[TelemetryEvent]:
+    def list_events(
+        self, tenant_id: str | None = None, limit: int = 50, event_type: str | None = None
+    ) -> list[TelemetryEvent]:
         with self._session_factory() as session:
             query = session.query(TelemetryEventModel)
             if tenant_id is not None:
                 query = query.filter_by(tenant_id=tenant_id)
+            if event_type is not None:
+                query = query.filter_by(event_type=event_type)
             rows = (
                 query.order_by(TelemetryEventModel.timestamp.desc())
                 .limit(limit)

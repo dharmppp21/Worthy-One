@@ -15,8 +15,8 @@ def list_events(
 
 @router.get("/events/uncorrelated")
 def list_uncorrelated(
-    limit: int = 50,
-    offset: int = 0,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     tenant_id: str = Depends(get_current_tenant),
 ) -> dict:
     """Return events that could not be correlated to any known service.
