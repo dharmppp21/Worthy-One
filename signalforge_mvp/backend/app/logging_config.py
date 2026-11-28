@@ -37,11 +37,13 @@ class StructuredFormatter(logging.Formatter):
             "message": record.getMessage(),
         }
 
-        # Add extra fields from the record (if present)
-        for key in ("event_id", "tenant_id", "request_id", "endpoint", "status_code",
-                    "duration_ms", "service_id", "service_name", "dependency_type"):
-            if hasattr(record, key):
-                data[key] = getattr(record, key)
+        # Add extra fields from the record (if present). Skip the empty
+        # placeholders RequestContextFilter stamps on non-request records.
+        for key in ("event_id", "tenant_id", "request_id", "method", "endpoint", "status_code",
+                    "duration_ms", "client_ip", "service_id", "service_name", "dependency_type"):
+            value = getattr(record, key, "")
+            if value != "":
+                data[key] = value
 
         # Add exception info if present
         if record.exc_info:
