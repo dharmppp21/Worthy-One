@@ -428,10 +428,11 @@ class ServiceProber:
             new_status = result.status.value
             service.health_status = new_status
 
-            # Persist updated health status and probe result
+            # Persist updated health status and probe result. No heartbeat here:
+            # only discovery seeing the service again may refresh it, or a
+            # container that is gone stays "active" for as long as it is probed.
             try:
                 self._registry.update_health_status(service.service_id, new_status)
-                self._registry.update_heartbeat(service.service_id)
                 self._registry.store_health_probe(
                     service_id=service.service_id,
                     status=new_status,

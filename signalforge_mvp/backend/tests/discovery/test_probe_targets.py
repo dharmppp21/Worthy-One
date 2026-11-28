@@ -47,3 +47,12 @@ async def test_service_without_a_port_is_unknown_not_down():
     registry.list_services.return_value = [_svc(endpoints=["tcp://172.20.0.5:0"], host="172.20.0.5")]
     results = await ServiceProber(registry=registry).probe_all_services()
     assert [r.status for r in results] == [ProbeStatus.unknown]
+
+
+async def test_probing_does_not_keep_a_vanished_service_alive():
+    # The stale sweep retires services discovery stopped seeing; a probe must
+    # not refresh their heartbeat, or a removed container lingers forever.
+    registry = MagicMock(spec=ServiceRegistry)
+    registry.list_services.return_value = [_svc(endpoints=["tcp://172.20.0.5:0"], host="172.20.0.5")]
+    await ServiceProber(registry=registry).probe_all_services()
+    registry.update_heartbeat.assert_not_called()
