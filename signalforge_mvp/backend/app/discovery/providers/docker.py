@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional
 
@@ -73,6 +74,30 @@ def _build_endpoints_from_ports(ports: Dict[str, Any]) -> List[str]:
     return endpoints
 
 
+def _reachable_endpoints(
+    ports: Dict[str, Any], networks: Dict[str, Any], self_networks: set
+) -> List[str]:
+    """Where SignalForge, itself in a container, can reach this container.
+
+    The endpoints above say how the *host* reaches it (published ports, or a
+    127.0.0.1 guess), which from inside another container is usually nobody.
+    The container's IP on a network both share, with container-side ports,
+    is what actually answers; the prober prefers these.
+    """
+    shared_ips = [
+        info.get("IPAddress")
+        for name, info in networks.items()
+        if name in self_networks and info.get("IPAddress")
+    ]
+    if not shared_ips:
+        return []
+    return [
+        f"tcp://{shared_ips[0]}:{container_port.split('/')[0]}"
+        for container_port in ports
+        if container_port.endswith("/tcp")
+    ]
+
+
 class DockerDiscoveryProvider(ServiceDiscoveryProvider):
     """Discovers services by scanning local Docker containers."""
 
@@ -105,6 +130,14 @@ class DockerDiscoveryProvider(ServiceDiscoveryProvider):
 
         discovered: List[DiscoveredService] = []
         seen_keys: set = set()
+
+        # If SignalForge runs in a container, Docker sets HOSTNAME to its ID.
+        own_id = os.environ.get("HOSTNAME", "")
+        self_networks: set = set()
+        for container in containers:
+            if own_id and container.id.startswith(own_id):
+                self_networks = set(container.attrs.get("NetworkSettings", {}).get("Networks") or {})
+                break
 
         for container in containers:
             try:
@@ -186,6 +219,9 @@ class DockerDiscoveryProvider(ServiceDiscoveryProvider):
                     "pid": attrs.get("State", {}).get("Pid"),
                 }
                 metadata = {k: v for k, v in metadata.items() if v is not None}
+                probe_endpoints = _reachable_endpoints(ports, networks, self_networks)
+                if probe_endpoints:
+                    metadata["probe_endpoints"] = probe_endpoints
 
                 key = (service_name, host)
                 if key in seen_keys:

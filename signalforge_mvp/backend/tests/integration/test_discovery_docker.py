@@ -95,7 +95,7 @@ def mock_psutil():
 @pytest.fixture
 def mock_prober():
     """Context manager that patches ServiceProber methods to return known results."""
-    async def _probe_http(self, service: DiscoveredService) -> HealthProbeResult:
+    async def _probe_http(self, service: DiscoveredService, host=None, port=None) -> HealthProbeResult:
         """Return UP for Python/Node APIs, UNKNOWN for others."""
         if "python-api" in service.service_name or "nodejs-api" in service.service_name:
             return HealthProbeResult(
@@ -116,7 +116,7 @@ def mock_prober():
             probed_at=datetime.now(timezone.utc),
         )
 
-    async def _probe_tcp(self, service: DiscoveredService, port: int) -> HealthProbeResult:
+    async def _probe_tcp(self, service: DiscoveredService, port: int, host=None) -> HealthProbeResult:
         """Return UP for all TCP services."""
         return HealthProbeResult(
             service_id=service.service_id,

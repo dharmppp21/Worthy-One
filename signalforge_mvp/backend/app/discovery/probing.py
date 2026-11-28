@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import time
 
 import httpx
@@ -119,22 +119,26 @@ class ServiceProber:
     async def probe_http(
         self,
         service: DiscoveredService,
+        host: Optional[str] = None,
+        port: Optional[int] = None,
     ) -> HealthProbeResult:
         """
         Try common HTTP health endpoints and return the first successful result.
 
         Args:
             service: The service to probe.
+            host, port: Where to probe; default to the service's host and
+                first HTTP endpoint port.
 
         Returns:
             A HealthProbeResult with the outcome of the probe.
         """
         service_id = service.service_id
-        host = service.host
+        host = host or service.host
         # Normalize bind-all addresses to localhost for probing
         if host in ("0.0.0.0", "::", "::0", "*"):
             host = "127.0.0.1"
-        port = _extract_http_port(service.endpoints)
+        port = port or _extract_http_port(service.endpoints)
         base_url = f"http://{host}:{port}"
 
         last_error: Optional[str] = None
@@ -199,6 +203,7 @@ class ServiceProber:
         self,
         service: DiscoveredService,
         port: int,
+        host: Optional[str] = None,
     ) -> HealthProbeResult:
         """
         Open a TCP connection to host:port and record the result.
@@ -206,13 +211,14 @@ class ServiceProber:
         Args:
             service: The service to probe.
             port: The TCP port to connect to.
+            host: Where to connect; defaults to the service's host.
 
         Returns:
             A HealthProbeResult with the outcome of the probe.
         """
         service_id = service.service_id
         # Normalize 0.0.0.0 / :: to 127.0.0.1 for probing (bind-all -> localhost)
-        host = service.host
+        host = host or service.host
         if host in ("0.0.0.0", "::", "::0", "*"):
             host = "127.0.0.1"
         start = time.monotonic()
@@ -378,23 +384,25 @@ class ServiceProber:
         task_to_service: Dict[asyncio.Task, DiscoveredService] = {}
 
         for service in services:
-            ports = _extract_ports(service.endpoints)
-            http_ports = [p for p in ports if p in _HTTP_PORTS]
-            tcp_ports = [p for p in ports if p not in _HTTP_PORTS]
+            targets = _probe_targets(service)
+            http_targets = [(h, p) for h, p in targets if p in _HTTP_PORTS]
+            tcp_targets = [(h, p) for h, p in targets if p not in _HTTP_PORTS]
 
-            if http_ports:
+            if http_targets:
                 # Probe the first HTTP port
-                task = asyncio.create_task(self.probe_http(service))
-                tasks.append(task)
-                task_to_service[task] = service
-            elif tcp_ports:
-                for port in tcp_ports:
-                    task = asyncio.create_task(self.probe_tcp(service, port))
-                    tasks.append(task)
-                    task_to_service[task] = service
+                host, port = http_targets[0]
+                coros = [self.probe_http(service, host=host, port=port)]
+            elif tcp_targets:
+                coros = [self.probe_tcp(service, port, host=host) for host, port in tcp_targets]
+            elif not service.endpoints:
+                # No endpoints at all — try HTTP on default port 80
+                coros = [self.probe_http(service)]
             else:
-                # No ports — try HTTP on default port 80
-                task = asyncio.create_task(self.probe_http(service))
+                # Endpoints but no usable port (a container that exposes
+                # none is listed with port 0): unknown, not a failed probe.
+                coros = [_no_port_to_probe(service)]
+            for coro in coros:
+                task = asyncio.create_task(coro)
                 tasks.append(task)
                 task_to_service[task] = service
 
@@ -505,6 +513,38 @@ class ServiceProber:
 # ------------------------------------------------------------------
 # Private helpers
 # ------------------------------------------------------------------
+
+
+def _probe_targets(service: DiscoveredService) -> List[Tuple[str, int]]:
+    """(host, port) pairs to probe for a service.
+
+    Prefers ``metadata["probe_endpoints"]``: a provider that knows a better
+    route than the advertised endpoints puts it there (Docker: the container's
+    IP on a network SignalForge shares), so a service's host, and with it its
+    identity, never has to change. Port 0 means "no port" and is skipped.
+    """
+    probe_endpoints = (service.metadata or {}).get("probe_endpoints")
+    targets: List[Tuple[str, int]] = []
+    if probe_endpoints:
+        for endpoint in probe_endpoints:
+            host, _, port = endpoint.split("://", 1)[-1].rpartition(":")
+            try:
+                targets.append((host, int(port)))
+            except ValueError:
+                continue
+    else:
+        targets = [(service.host, port) for port in _extract_ports(service.endpoints)]
+    return [(host, port) for host, port in targets if port > 0]
+
+
+async def _no_port_to_probe(service: DiscoveredService) -> HealthProbeResult:
+    return HealthProbeResult(
+        service_id=service.service_id,
+        status=ProbeStatus.unknown,
+        probe_type=ProbeType.tcp,
+        error_message="No port to probe",
+        probed_at=datetime.now(timezone.utc),
+    )
 
 
 def _extract_ports(endpoints: List[str]) -> List[int]:
