@@ -11,6 +11,7 @@ dist/
 .env
 .env.*
 !.env.example
+!.env.vm.example
 
 # Local-only working notes and portfolio prep (kept on disk, out of the repo).
 # These read as an AI-generated portfolio to a reviewer browsing the repo.

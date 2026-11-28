@@ -8,6 +8,9 @@ COPY package.json package-lock.json* ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
+# The API key the dashboard sends (the VM deploy passes its own; empty falls
+# back to the local demo key). Declared here so the npm ci layer stays cached.
+ARG VITE_SIGNALFORGE_API_KEY
 RUN npm run build
 
 # Stage 2: Serve with nginx

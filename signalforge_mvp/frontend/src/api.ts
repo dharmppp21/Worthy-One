@@ -6,7 +6,10 @@ import type {
 // In the production build the app is served by nginx, which proxies `/api` to
 // the backend (same-origin, no CORS). In Vite dev we call the backend directly.
 export const API_BASE_URL = import.meta.env.PROD ? "/api" : "http://127.0.0.1:8000";
-const API_KEY = "sf-api-key-demo";  // Matches backend auth.py
+// Built in at image build time (VITE_SIGNALFORGE_API_KEY, set by the VM deploy).
+// `||` rather than `??`: an unset Docker build arg arrives as "". Local dev
+// falls back to the backend's development demo key.
+export const API_KEY = import.meta.env.VITE_SIGNALFORGE_API_KEY || "sf-api-key-demo";
 
 class ApiError extends Error {
   constructor(

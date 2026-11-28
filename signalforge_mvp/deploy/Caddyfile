@@ -1,6 +1,16 @@
 # Caddy terminates HTTPS for SF_DOMAIN (auto Let's Encrypt) and proxies
 # everything to the nginx frontend, which serves the dashboard and /api.
+#
+# The dashboard (every path except /api/*) needs a login, so the API key built
+# into its JavaScript is not public. /api/* stays reachable for API-key clients:
+# the mobile app, OpenTelemetry exporters, and the dashboard's own calls.
+# deploy/up.sh hashes SF_DASHBOARD_PASSWORD; without a hash Caddy refuses to
+# start, so the dashboard is never served without a login.
 {$SF_DOMAIN} {
 	encode zstd gzip
+	@dashboard not path /api/*
+	basic_auth @dashboard {
+		{$SF_DASHBOARD_USER} {$SF_DASHBOARD_PASSWORD_HASH}
+	}
 	reverse_proxy frontend:80
 }

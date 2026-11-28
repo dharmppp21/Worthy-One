@@ -19,7 +19,9 @@ services:
     environment:
       - DATABASE_URL=postgresql+psycopg2://signalforge:signalforge@postgres:5432/signalforge
       - ENVIRONMENT=production
-      - SIGNALFORGE_API_KEYS=${SIGNALFORGE_API_KEYS:-sf-api-key-demo:demo-company}
+      # Your own key, never the public demo one. Compose refuses to start
+      # without it (see deploy/.env.vm.example).
+      - SIGNALFORGE_API_KEYS=${SF_API_KEY:?set SF_API_KEY in deploy/.env}:${SF_TENANT:?set SF_TENANT in deploy/.env}
       - SIGNALFORGE_DISCOVERY_ENABLED=false
       # Trust X-Forwarded-For from the Docker network (nginx, Caddy) so the
       # rate limiter sees each real client instead of nginx's address. Safe
@@ -29,6 +31,10 @@ services:
   frontend:
     restart: unless-stopped
     ports: !reset []
+    build:
+      args:
+        # Built into the dashboard's JavaScript, which Caddy only serves after login.
+        VITE_SIGNALFORGE_API_KEY: ${SF_API_KEY:?set SF_API_KEY in deploy/.env}
 
   postgres:
     restart: unless-stopped
@@ -46,6 +52,10 @@ services:
       - "443:443"
     environment:
       - SF_DOMAIN=${SF_DOMAIN}
+      - SF_DASHBOARD_USER=${SF_DASHBOARD_USER:-admin}
+      # Set by deploy/up.sh from SF_DASHBOARD_PASSWORD. Empty means Caddy
+      # refuses to start, so the dashboard is never served without a login.
+      - SF_DASHBOARD_PASSWORD_HASH=${SF_DASHBOARD_PASSWORD_HASH:-}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

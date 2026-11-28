@@ -28,7 +28,7 @@ Open **Settings** and set:
 | Field | Example |
 |-------|---------|
 | Base URL | `https://your-host/api` (include the `/api` proxy prefix the web dashboard uses), or `http://192.168.1.20:8000` for a LAN backend |
-| API key | `sf-api-key-demo` (sent as `X-API-Key`) |
+| API key | Your deployment's key, e.g. the VM deploy's `SF_API_KEY` (sent as `X-API-Key`). `sf-api-key-demo` only works against a local development backend. |
 | Tenant | `demo-company` (stamped on telemetry this app sends) |
 
 It defaults to a local backend at `http://localhost:8000`; override at build

@@ -56,24 +56,25 @@ git clone https://github.com/dharmppp21/Worthy-One.git
 cd Worthy-One/signalforge_mvp
 
 cp deploy/.env.vm.example deploy/.env
-nano deploy/.env        # set SF_DOMAIN=<your>.duckdns.org (and keep/replace the API key)
+nano deploy/.env        # set SF_DOMAIN, SF_API_KEY, SF_TENANT and SF_DASHBOARD_PASSWORD
 
 bash deploy/up.sh
 ```
 
 Caddy fetches a Let's Encrypt certificate on first run (~30s). Then:
 
-- **Dashboard:** `https://<your>.duckdns.org`
-- **API / OTLP base:** `https://<your>.duckdns.org/api`
+- **Dashboard:** `https://<your>.duckdns.org`, log in as `SF_DASHBOARD_USER` with
+  `SF_DASHBOARD_PASSWORD`.
+- **API / OTLP base:** `https://<your>.duckdns.org/api` (API key only, no login).
 
 ## 6. Point the clients at it
 
-- **Mobile app:** Settings → Base URL `https://<your>.duckdns.org/api`, or build
-  with `EXPO_PUBLIC_SIGNALFORGE_URL=https://<your>.duckdns.org/api`.
+- **Mobile app:** Settings → Base URL `https://<your>.duckdns.org/api` and API
+  key = your `SF_API_KEY` (the built-in demo key is rejected here).
 - **Instrument any service (OTel):**
   ```
   OTEL_EXPORTER_OTLP_ENDPOINT=https://<your>.duckdns.org/api
-  OTEL_EXPORTER_OTLP_HEADERS=x-api-key=sf-api-key-demo
+  OTEL_EXPORTER_OTLP_HEADERS=x-api-key=<your SF_API_KEY>
   OTEL_SERVICE_NAME=your-service
   ```
 
@@ -81,9 +82,9 @@ Caddy fetches a Let's Encrypt certificate on first run (~30s). Then:
 
 ```bash
 cd Worthy-One/signalforge_mvp
-# logs:     docker compose -f docker-compose.yml -f deploy/docker-compose.vm.yml logs -f backend caddy
+# logs:     docker compose --env-file deploy/.env -f docker-compose.yml -f deploy/docker-compose.vm.yml logs -f backend caddy
 # update:   git pull && bash deploy/up.sh
-# stop:     docker compose -f docker-compose.yml -f deploy/docker-compose.vm.yml down
+# stop:     docker compose --env-file deploy/.env -f docker-compose.yml -f deploy/docker-compose.vm.yml down
 ```
 
 Data (Postgres, Redis, Caddy certs) lives in named Docker volumes and survives
@@ -96,6 +97,8 @@ restarts and `git pull`.
   what makes it safe for the backend to trust `X-Forwarded-For` from the Docker
   network (`FORWARDED_ALLOW_IPS`), which gives every client its own rate-limit
   bucket. For a shell on the backend use
-  `docker compose -f docker-compose.yml -f deploy/docker-compose.vm.yml exec backend sh`.
-- `ENVIRONMENT=production` means auth **fails closed** — `SIGNALFORGE_API_KEYS`
-  must be set (it is, via `deploy/.env`).
+  `docker compose --env-file deploy/.env -f docker-compose.yml -f deploy/docker-compose.vm.yml exec backend sh`.
+- Auth **fails closed**: compose refuses to start without `SF_API_KEY`, and
+  Caddy refuses to start without the password hash `up.sh` makes. The key is
+  built into the dashboard's JavaScript, which Caddy serves only after login;
+  `/api/*` needs the key but no login, so the app and OTel exporters work.
