@@ -101,7 +101,7 @@ def maybe_create_incident(
         title=f"{event.service_name}: {anomaly.title}",
         severity=severity,
         status=IncidentStatus.investigating,
-        summary=f"SignalForge detected abnormal behavior in {event.service_name}.",
+        summary=_summary(event.service_name, anomaly),
         evidence=anomaly.evidence,
         timeline=timeline,
         created_at=now,
@@ -118,6 +118,17 @@ def maybe_create_incident(
         INCIDENTS_CREATED.labels(incident.severity).inc()
         notify_incident(incident)
     return incident if inserted else None
+
+
+def _summary(service_name: str, anomaly: AnomalyResult) -> str:
+    """The numbers an on-call engineer needs first, instead of boilerplate."""
+    s = anomaly.stats
+    if s is None:
+        return f"SignalForge detected abnormal behavior in {service_name}."
+    return (
+        f"{s.error_count} of the last {s.sample_count} requests failed ({s.error_rate:.0%}); "
+        f"p95 latency {s.p95_latency_ms:,.0f} ms."
+    )
 
 
 _INFRA_WORDS = ("database", "postgres", "mysql", "redis", "kafka", "rabbitmq", "queue", "cache")

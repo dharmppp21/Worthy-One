@@ -195,3 +195,19 @@ def test_infrastructure_name_heuristic_matches_words_not_substrings():
         assert _looks_like_infrastructure(name), name
     for name in ("feedback-service", "sandbox", "checkout-service", "adblock-api"):
         assert not _looks_like_infrastructure(name), name
+
+
+def test_incident_summary_states_the_numbers():
+    store.reset()
+    event = TelemetryEvent(
+        event_id="summary-numbers-1", tenant_id="demo-company", service_name="checkout-service",
+        event_type=EventType.metric, timestamp=datetime.now(timezone.utc), name="http_request",
+        value=1, attributes={"status_code": 500, "latency_ms": 2600},
+    )
+    anomaly = AnomalyResult(
+        is_anomaly=True, severity="critical", title="Critical service health anomaly detected",
+        evidence=["Error count is 5/20 (25%)."],
+        stats=WindowStats(sample_count=20, error_count=5, error_rate=0.25, avg_latency_ms=854, p95_latency_ms=2537),
+    )
+    incident = maybe_create_incident(event, anomaly, [event])
+    assert incident.summary == "5 of the last 20 requests failed (25%); p95 latency 2,537 ms."
