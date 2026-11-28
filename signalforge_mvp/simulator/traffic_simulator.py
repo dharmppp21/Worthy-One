@@ -185,9 +185,16 @@ def post_event(payload: dict) -> bool:
     demo keeps going rather than crashing the whole run."""
     headers = {"X-API-Key": API_KEY}
     try:
-        response = requests.post(API_URL, json=payload, headers=headers, timeout=5)
-        response.raise_for_status()
-        return True
+        for _ in range(10):
+            response = requests.post(API_URL, json=payload, headers=headers, timeout=5)
+            if response.status_code != 429:
+                response.raise_for_status()
+                return True
+            # Rate limited: wait as long as the backend asks, then resend, so
+            # the demo slows down instead of silently dropping events.
+            time.sleep(float(response.headers.get("Retry-After", "1")))
+        print(f"  ! gave up on a {payload.get('event_type')} event after 10 rate-limit retries")
+        return False
     except requests.RequestException as exc:
         print(f"  ! failed to send {payload.get('event_type')} event: {exc}")
         return False

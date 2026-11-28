@@ -5,13 +5,14 @@
 #   docker compose --env-file deploy/.env \
 #     -f docker-compose.yml -f deploy/docker-compose.vm.yml up -d --build
 #
-# Caddy is the only public entry point (ports 80/443) and reverse-proxies to the
-# nginx frontend, which serves the dashboard and proxies /api -> backend. Open
-# ONLY 80 and 443 in your cloud firewall; the 8000/8080 host ports the base
-# compose publishes are reachable only from the VM itself.
+# Caddy is the only entry point (ports 80/443): it reverse-proxies to the nginx
+# frontend, which serves the dashboard and proxies /api -> backend. The base
+# file's 8000/8080 host ports are removed here, so nothing reaches the backend
+# except through Caddy -> nginx. Open only 80 and 443 in your cloud firewall.
 services:
   backend:
     restart: unless-stopped
+    ports: !reset []
     # Run the built image only: drop the base file's source mount and Docker
     # socket. Discovery is off here, and a socket mount is root on the host.
     volumes: !reset []
@@ -20,9 +21,14 @@ services:
       - ENVIRONMENT=production
       - SIGNALFORGE_API_KEYS=${SIGNALFORGE_API_KEYS:-sf-api-key-demo:demo-company}
       - SIGNALFORGE_DISCOVERY_ENABLED=false
+      # Trust X-Forwarded-For from the Docker network (nginx, Caddy) so the
+      # rate limiter sees each real client instead of nginx's address. Safe
+      # only because the backend has no host port above: every peer is a proxy.
+      - FORWARDED_ALLOW_IPS=172.16.0.0/12
 
   frontend:
     restart: unless-stopped
+    ports: !reset []
 
   postgres:
     restart: unless-stopped

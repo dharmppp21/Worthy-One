@@ -91,8 +91,11 @@ restarts and `git pull`.
 
 ## Notes
 
-- Only 80/443 should be open in the cloud firewall. The base compose also
-  publishes 8000/8080 on the VM, but with those ports closed in the Security
-  List they're reachable only from the VM itself; Caddy is the public door.
+- Only 80/443 should be open in the cloud firewall. The VM compose removes the
+  base file's 8000/8080 host ports, so Caddy is the only way in. That is also
+  what makes it safe for the backend to trust `X-Forwarded-For` from the Docker
+  network (`FORWARDED_ALLOW_IPS`), which gives every client its own rate-limit
+  bucket. For a shell on the backend use
+  `docker compose -f docker-compose.yml -f deploy/docker-compose.vm.yml exec backend sh`.
 - `ENVIRONMENT=production` means auth **fails closed** — `SIGNALFORGE_API_KEYS`
   must be set (it is, via `deploy/.env`).
