@@ -74,3 +74,11 @@ def test_idle_clients_are_forgotten():
     window._last_sweep = time.monotonic() - 61
     window.is_allowed("198.51.100.9")
     assert "203.0.113.5" not in window._requests
+
+
+def test_forged_header_passed_through_by_caddy_is_ignored():
+    # Worst case: Caddy keeps a client-supplied X-Forwarded-For and appends the
+    # real client. Reading right to left, the first untrusted (public) address
+    # is still the real client, so the forged 1.2.3.4 is never used.
+    seen = _client_ip_seen_by_backend("172.18.0.3", "1.2.3.4, 203.0.113.5, 172.18.0.4")
+    assert seen == "203.0.113.5"
