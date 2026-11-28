@@ -1,8 +1,7 @@
 """Tests for the discovery WebSocket endpoint and event publisher."""
 from __future__ import annotations
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +11,6 @@ from app.discovery.dependencies.models import ServiceDependency
 from app.routers.discovery_ws import (
     DiscoveryEventPublisher,
     publisher,
-    websocket_discovery,
 )
 
 
@@ -162,14 +160,16 @@ class TestDiscoveryWebSocketAuth:
             assert msg["event_type"] == "connected"
             assert msg["tenant_id"] == "demo-company"
 
-    def test_ws_without_api_key(self):
-        """Connection without API key should use default tenant."""
+    def test_ws_without_or_with_a_bad_api_key_is_refused(self):
+        """No key, or a wrong one, must not get the topology stream."""
+        from starlette.websockets import WebSocketDisconnect
+
         from app.main import app
         with TestClient(app) as c:
-            with c.websocket_connect("/ws/discovery") as ws:
-                msg = ws.receive_json()
-                assert msg["event_type"] == "connected"
-                assert msg["tenant_id"] == "default"
+            for url in ("/ws/discovery", "/ws/discovery?api_key=wrong"):
+                with pytest.raises(WebSocketDisconnect):
+                    with c.websocket_connect(url) as ws:
+                        ws.receive_json()
 
     def test_ws_ping_pong(self, client: TestClient):
         """Client should be able to send ping and receive pong."""

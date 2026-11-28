@@ -76,10 +76,6 @@ def test_empty_key_map_fails_closed(monkeypatch):
     assert exc.value.status_code == 401
 
 
-def test_optional_tenant_defaults_without_key():
-    assert auth.get_current_tenant_optional(x_api_key="") == "default"
-
-
 def test_discovery_routes_require_an_api_key():
     # They expose the internal topology, and two of them write.
     client = TestClient(fastapi_app)

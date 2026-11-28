@@ -13,7 +13,7 @@ from fastapi import Header, HTTPException, status
 from app.config import config
 
 
-def _lookup_tenant(api_key: str) -> str | None:
+def tenant_for_key(api_key: str) -> str | None:
     """Return the tenant for an API key, or None. Constant-time comparison.
 
     Compares against every configured key (no early exit) with
@@ -38,7 +38,7 @@ def get_current_tenant(x_api_key: str = Header(default="", alias="X-API-Key")) -
             detail="Missing X-API-Key header",
             headers={"WWW-Authenticate": "ApiKey"},
         )
-    tenant_id = _lookup_tenant(x_api_key)
+    tenant_id = tenant_for_key(x_api_key)
     if not tenant_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -46,13 +46,3 @@ def get_current_tenant(x_api_key: str = Header(default="", alias="X-API-Key")) -
             headers={"WWW-Authenticate": "ApiKey"},
         )
     return tenant_id
-
-
-def get_current_tenant_optional(x_api_key: str = Header(default="", alias="X-API-Key")) -> str:
-    """Extract tenant_id from the X-API-Key header. Returns default tenant if missing.
-
-    Used for health check and other public endpoints.
-    """
-    if not x_api_key:
-        return "default"
-    return _lookup_tenant(x_api_key) or "default"

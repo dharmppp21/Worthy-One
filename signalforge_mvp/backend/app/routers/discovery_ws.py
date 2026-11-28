@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
-from app.auth import get_current_tenant_optional
+from app.auth import tenant_for_key
 from app.discovery.dependencies.models import ServiceDependency
 from app.discovery.models import DiscoveredService
 
@@ -160,12 +160,14 @@ async def websocket_discovery(websocket: WebSocket) -> None:
     On connection, sends the current discovered services and dependency graph.
     Then listens for client pings and broadcasts events as they happen.
     """
-    # Extract optional API key from query param or header for tenant isolation
-    api_key = websocket.query_params.get("api_key", "")
-    if not api_key:
-        api_key = websocket.headers.get("X-API-Key", "")
-
-    tenant_id = get_current_tenant_optional(api_key)
+    # The key comes from the query (browsers can't set WebSocket headers) or
+    # the X-API-Key header. Without a valid one, refuse the handshake (403)
+    # instead of streaming the internal topology to anyone.
+    api_key = websocket.query_params.get("api_key", "") or websocket.headers.get("X-API-Key", "")
+    tenant_id = tenant_for_key(api_key) if api_key else None
+    if not tenant_id:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
 
     connected = await publisher.connect(websocket)
     if not connected:

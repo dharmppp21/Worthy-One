@@ -6,7 +6,7 @@ import {
   fetchDiscoveredServices, fetchAutoGraph, fetchServicesHealth,
   fetchRemediation, decideRemediation,
 } from "./api";
-import { fetchRunbooks, createRunbook, deleteRunbook, API_BASE_URL } from "./api";
+import { fetchRunbooks, createRunbook, deleteRunbook, API_BASE_URL, API_KEY } from "./api";
 import { RunbookPanel } from "./components/RunbookPanel";
 import { ServiceGraphView } from "./components/ServiceGraph";
 import ServiceTopologyMap from "./components/ServiceTopologyMap";
@@ -607,7 +607,8 @@ function Dashboard() {
 
     function connect() {
       try {
-        ws = new WebSocket(`${WS_BASE_URL}/ws/discovery`);
+        // Browsers can't set headers on a WebSocket, so the key goes in the query.
+        ws = new WebSocket(`${WS_BASE_URL}/ws/discovery?api_key=${encodeURIComponent(API_KEY)}`);
 
         ws.onopen = () => {
           reconnectAttempt = 0;
