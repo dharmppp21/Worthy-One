@@ -506,6 +506,12 @@ terraform apply
 
 Deploy SignalForge on Kubernetes using the Helm chart in `helm/signforge/`.
 
+> **Why `signforge`?** The Helm chart, the Terraform modules and their CI use
+> the short name `signforge`. It is kept on purpose: renaming a Terraform
+> module changes every resource address, so `terraform apply` would destroy
+> and recreate deployed infrastructure, and renaming the chart breaks
+> `helm upgrade` of existing releases.
+
 **Quick install:**
 ```bash
 helm install signforge ./helm/signforge \
