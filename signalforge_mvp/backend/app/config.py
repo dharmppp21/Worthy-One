@@ -59,7 +59,9 @@ class Config:
             "" if ENVIRONMENT.lower() == "production" else _DEFAULT_DEV_API_KEYS,
         )
     )
-    RATE_LIMIT_RPS: int = int(os.environ.get("RATE_LIMIT_RPS", "1000"))
+    # Requests allowed per client IP in each RATE_LIMIT_WINDOW_SECONDS window
+    # (was misnamed RATE_LIMIT_RPS, which read as a per-second limit).
+    RATE_LIMIT_REQUESTS: int = int(os.environ.get("RATE_LIMIT_REQUESTS", "1000"))
     RATE_LIMIT_WINDOW_SECONDS: int = int(os.environ.get("RATE_LIMIT_WINDOW_SECONDS", "60"))
 
     # Reject request bodies larger than this (bytes) with HTTP 413. Protects the

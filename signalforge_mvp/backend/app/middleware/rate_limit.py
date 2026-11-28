@@ -58,7 +58,7 @@ class _SlidingWindow:
 
 
 _rate_limiter = _SlidingWindow(
-    max_requests=config.RATE_LIMIT_RPS,
+    max_requests=config.RATE_LIMIT_REQUESTS,
     window_seconds=config.RATE_LIMIT_WINDOW_SECONDS,
 )
 
