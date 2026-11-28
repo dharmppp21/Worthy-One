@@ -115,8 +115,12 @@ export async function updateIncidentStatus(
   });
 }
 
+// The application call graph built from trace events (checkout -> payment...).
+// It used to fetch /graph/auto, the same discovered containers the Topology
+// and Discovery tabs already show, so none of the three showed the services
+// that actually have incidents.
 export async function fetchServiceGraph(): Promise<ServiceGraphResponse> {
-  return apiFetch<ServiceGraphResponse>("/graph/auto");
+  return apiFetch<ServiceGraphResponse>("/graph");
 }
 
 export async function fetchRunbooks(serviceName?: string): Promise<Runbook[]> {
