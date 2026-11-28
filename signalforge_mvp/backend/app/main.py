@@ -21,7 +21,6 @@ from app.routers import (
     root_cause,
     runbooks,
     search,
-    websocket,
 )
 from app.routers import discovery as discovery_router
 from app.routers import discovery_ws
@@ -166,7 +165,6 @@ def create_app() -> FastAPI:
     app.include_router(search.router)
     app.include_router(root_cause.router)
     app.include_router(ai_triage.router)
-    app.include_router(websocket.router)
     app.include_router(discovery_router.router)
     app.include_router(discovery_ws.router)
 

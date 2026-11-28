@@ -1,9 +1,7 @@
-import asyncio
 from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from app.remediation import propose_rollback
-from app.routers.websocket import broadcast_incident_event
 from app.schemas import (
     IncidentStatus,
     IncidentStatusUpdate,
@@ -76,10 +74,6 @@ def update_incident_status(incident_id: str, update: IncidentStatusUpdate, tenan
     updated = store.update_incident_status(incident_id, update.status, timeline_entry)
     if updated is None:
         raise HTTPException(status_code=404, detail="Incident not found")
-    try:
-        asyncio.create_task(broadcast_incident_event("incident_updated", updated.model_dump(mode="json")))
-    except RuntimeError:
-        pass
     return updated
 
 
@@ -128,8 +122,4 @@ def apply_remediation_decision(incident_id: str, decision: RemediationDecision, 
     updated = store.update_incident_status(incident_id, new_status, timeline_entry)
     if updated is None:
         raise HTTPException(status_code=404, detail="Incident not found")
-    try:
-        asyncio.create_task(broadcast_incident_event("incident_updated", updated.model_dump(mode="json")))
-    except RuntimeError:
-        pass
     return updated

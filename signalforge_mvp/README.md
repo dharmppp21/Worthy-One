@@ -67,19 +67,18 @@ SignalForge ingests telemetry events (metrics, logs, traces, deployments), detec
         │  2. Push to Redis rolling window (hot state)       │
         │  3. Run anomaly detection on rolling window          │
         │  4. Create incident if unhealthy                   │
-        │  5. Broadcast via WebSocket                        │
-        │  6. Correlate event to discovered service (auto)   │
+        │  5. Correlate event to discovered service (auto)   │
         └──────────────────────────────────────────────────┘
                  │
-        ┌────────┴────────┬──────────────┐
-        │                 │              │
-        ▼                 ▼              ▼
-  ┌──────────┐    ┌──────────┐   ┌──────────────┐
-  │ PostgreSQL│    │  Redis   │   │  WebSocket   │
-  │ (events, │    │ (rolling │   │  (live UI     │
-  │ incidents,│   │  window, │   │   updates)    │
-  │ runbooks, │   │  pub/sub)│   │               │
-  │ discovered│   └──────────┘   └──────────────┘
+        ┌────────┴────────┐
+        │                 │
+        ▼                 ▼
+  ┌──────────┐    ┌──────────┐
+  │ PostgreSQL│    │  Redis   │
+  │ (events, │    │ (rolling │
+  │ incidents,│   │  window) │
+  │ runbooks, │   └──────────┘
+  │ discovered│
   │ services, │
   │ dependency│
   │ graph)    │
@@ -102,8 +101,8 @@ SignalForge ingests telemetry events (metrics, logs, traces, deployments), detec
 4. **Consumer worker** pulls the event from the topic, calls `EventProcessor.process()`
 5. **EventProcessor** stores the event in PostgreSQL (durable), pushes it to Redis rolling window (last 50 events per service, 1h TTL), and runs the **event correlator** to link the event to a discovered service (by name, IP, container ID, or pod name)
 6. **Anomaly detector** reads the rolling window from Redis (sub-millisecond), computes error rate and p95 latency. If 20+ events and error rate ≥ 50%, flags **critical**
-7. **Incident engine** creates an incident with structured evidence (sample count, error count, error rate, avg latency, p95 latency, breached thresholds). Appends to timeline. Correlates with discovered service for dependency context. Broadcasts via WebSocket. Stores embedding for semantic search.
-8. **Dashboard** receives the WebSocket update and flashes the new incident card in real time. The engineer clicks it, sees root-cause analysis, discovered service health, and finds the related runbook.
+7. **Incident engine** creates an incident with structured evidence (sample count, error count, error rate, avg latency, p95 latency, breached thresholds). Appends to timeline. Correlates with discovered service for dependency context. Stores embedding for semantic search.
+8. **Dashboard** shows the new incident on its next refresh (it polls every 3 seconds). The engineer clicks it, sees root-cause analysis, discovered service health, and finds the related runbook.
 
 ---
 
@@ -250,7 +249,7 @@ cd frontend && npm run dev
 | Database | PostgreSQL 16 / SQLite 3 | Durable storage, Alembic migrations, pgvector |
 | Hot State | Redis 7 | Rolling windows, pub/sub, TTL auto-cleanup |
 | Event Streaming | Kafka (Redpanda) | Async ingestion, consumer groups, dead-letter |
-| Frontend | React 18 + TypeScript + Vite + TanStack Query | Dashboard, real-time updates, caching |
+| Frontend | React 18 + TypeScript + Vite + TanStack Query | Dashboard, 3-second polling, caching |
 | Frontend Server | Nginx 1.25 | Static serving, gzip, SPA routing, API proxy |
 | AI / Embeddings | OpenAI API / sentence-transformers / None | Structured triage, semantic search fallback |
 | Auth | Custom API key dependency | Tenant isolation, 401 on missing/invalid key |
@@ -277,7 +276,7 @@ signalforge_mvp/
 │   │   ├── redis_client.py             # Redis rolling windows + pub/sub
 │   │   ├── kafka_client.py             # Producer + consumer with retry + dead-letter
 │   │   ├── anomaly.py                  # Rolling-window anomaly detection
-│   │   ├── incident_engine.py          # Incident creation + timeline + WebSocket broadcast
+│   │   ├── incident_engine.py          # Incident creation + timeline
 │   │   ├── root_cause_engine.py        # 5-dimension rule-based scoring
 │   │   ├── ai_triage.py                # OpenAI / mock structured triage
 │   │   ├── embeddings.py               # OpenAI → local model → None fallback
@@ -297,7 +296,6 @@ signalforge_mvp/
 │   │       ├── search.py               # GET /search — keyword + semantic
 │   │       ├── root_cause.py           # GET /services/{name}/root-cause
 │   │       ├── ai_triage.py            # GET /incidents/{id}/ai-triage
-│   │       ├── websocket.py            # /ws/incidents — live updates
 │   │       ├── discovery.py            # GET /services/discovered, /health, /dependencies
 │   │       └── discovery_ws.py         # /ws/discovery — real-time discovery events
 │   │   ├── services/
@@ -562,7 +560,6 @@ Before deploying SignalForge to production, verify the following:
 - **Event streaming:** Kafka/Redpanda for async, scalable ingestion with backpressure
 - **Decoupled processing:** API accepts events in milliseconds; worker processors handle the heavy pipeline independently
 - **Graceful degradation:** Every external dependency (Kafka, Redis, OpenAI) has a fallback
-- **Real-time updates:** WebSocket for live incident notifications
 - **Explainable AI:** Rule-based root-cause scoring with clear evidence per dimension
 - **AI augmentation:** LLM triage with structured output, not black-box predictions
 - **Semantic memory:** pgvector embeddings for concept search across incidents and runbooks

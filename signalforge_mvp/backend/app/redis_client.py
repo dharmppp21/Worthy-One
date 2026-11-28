@@ -9,8 +9,6 @@ REDIS_URL = config.REDIS_URL
 REDIS_WINDOW_SIZE = 50  # Keep last N events per service for rolling window
 REDIS_KEY_TTL = 3600  # 1 hour TTL for auto-cleanup
 
-INCIDENT_PUBSUB_CHANNEL = "incident_events"
-
 
 def _redis_key(tenant_id: str, service_name: str) -> str:
     """Build the Redis key for a tenant/service event window."""
@@ -82,35 +80,4 @@ class RedisWindowStore:
                 self._client.delete(key)
 
 
-class RedisPubSub:
-    """Redis pub/sub for broadcasting incident events across backend workers.
-
-    Each backend worker process has its own WebSocket connections.
-    When an incident is created or updated, the event is published to Redis
-    so all workers can broadcast to their own clients.
-    """
-
-    def __init__(self, redis_url: str) -> None:
-        try:
-            self._client = redis.Redis.from_url(redis_url, decode_responses=True)
-            self._client.ping()
-            self._available = True
-        except redis.ConnectionError:
-            self._client = None
-            self._available = False
-
-    def is_available(self) -> bool:
-        return self._available
-
-    def publish_incident_event(self, message: dict) -> None:
-        """Publish an incident event to the Redis pub/sub channel."""
-        if not self._available:
-            return
-        try:
-            self._client.publish(INCIDENT_PUBSUB_CHANNEL, json.dumps(message))
-        except Exception:
-            pass
-
-
 redis_window = RedisWindowStore(REDIS_URL)
-redis_pubsub = RedisPubSub(REDIS_URL)

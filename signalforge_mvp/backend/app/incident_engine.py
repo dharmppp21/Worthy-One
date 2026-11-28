@@ -15,7 +15,6 @@ from app.storage import store
 from app.embeddings import embedding_service
 from app.metrics import INCIDENTS_CREATED
 from app.notifications import notify_incident
-from app.routers.websocket import broadcast_incident_event
 
 
 def maybe_create_incident(
@@ -118,12 +117,6 @@ def maybe_create_incident(
     if inserted:
         INCIDENTS_CREATED.labels(incident.severity).inc()
         notify_incident(incident)
-        try:
-            import asyncio
-            asyncio.create_task(broadcast_incident_event("incident_created", incident.model_dump(mode="json")))
-        except RuntimeError:
-            # No running event loop (e.g. in tests) — skip broadcast
-            pass
     return incident if inserted else None
 
 
