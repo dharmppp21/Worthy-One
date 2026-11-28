@@ -700,12 +700,14 @@ function Dashboard() {
     enabled: activeTab === "search" && searchQuery.length > 0,
   });
 
-  // Topology queries
+  // Topology queries. The service list also feeds the Discovery tab, which
+  // showed "0 services" when opened before Topology had ever loaded it.
+  const servicesTabOpen = activeTab === "topology" || activeTab === "discovery";
   const { data: discoveredServices, isLoading: topoLoading, error: topoError } = useQuery({
     queryKey: ["discovered-services"],
     queryFn: fetchDiscoveredServices,
-    refetchInterval: activeTab === "topology" ? 10000 : false,
-    enabled: activeTab === "topology",
+    refetchInterval: servicesTabOpen ? 10000 : false,
+    enabled: servicesTabOpen,
   });
 
   const { data: autoGraph } = useQuery({
