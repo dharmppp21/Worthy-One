@@ -28,7 +28,6 @@ _ISTIO_REQUEST_DURATION_COUNT = "istio_request_duration_milliseconds_count"
 _ENVOY_RQ_TOTAL = "envoy_cluster_upstream_rq_total"
 _ENVOY_RQ_TIME_SUM = "envoy_cluster_upstream_rq_time_sum"
 
-_DEFAULT_PROMETHEUS_URL = "http://prometheus:9090"
 _DEFAULT_ENVOY_URL = "http://envoy:9901/stats/prometheus"
 
 _MAX_RETRIES = 3
@@ -51,15 +50,17 @@ class ServiceMeshAnalyzer(BaseDependencyAnalyzer):
         """
         Args:
             registry: ServiceRegistry for looking up known services.
-            prometheus_url: URL of the Prometheus server. If None, uses
-                ``SIGNALFORGE_PROMETHEUS_URL`` env var or default.
+            prometheus_url: URL of the Prometheus server. If None, uses the
+                ``SIGNALFORGE_PROMETHEUS_URL`` env var; unset means disabled.
+                (A built-in default used to point at a host that rarely
+                exists, so every graph build retried and logged an error.)
             envoy_url: URL of the Envoy admin endpoint. If None, uses default.
         """
         self._registry = registry
         self._prometheus_url = (
             prometheus_url
             if prometheus_url is not None
-            else os.environ.get("SIGNALFORGE_PROMETHEUS_URL", _DEFAULT_PROMETHEUS_URL)
+            else os.environ.get("SIGNALFORGE_PROMETHEUS_URL", "")
         )
         self._envoy_url = envoy_url or _DEFAULT_ENVOY_URL
         self._disabled = not self._prometheus_url
@@ -73,9 +74,7 @@ class ServiceMeshAnalyzer(BaseDependencyAnalyzer):
     async def analyze(self) -> List[ServiceDependency]:
         """Query mesh metrics and return inferred dependencies."""
         if self._disabled:
-            logger.info(
-                "ServiceMeshAnalyzer is disabled (no Prometheus URL configured)."
-            )
+            logger.debug("ServiceMeshAnalyzer is disabled (SIGNALFORGE_PROMETHEUS_URL unset).")
             return []
 
         if httpx is None:

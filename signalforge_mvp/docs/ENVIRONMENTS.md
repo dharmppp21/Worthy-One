@@ -165,6 +165,7 @@ sets). The VM deploy in `deploy/README.md` turns discovery off entirely.
 | `SIGNALFORGE_SERVICES` | — | JSON string of static services |
 | `SIGNALFORGE_SERVICES_CONFIG` | — | Path to JSON/YAML config file |
 | `SIGNALFORGE_K8S_NAMESPACE` | `default` | Kubernetes namespace to scan |
+| `SIGNALFORGE_PROMETHEUS_URL` | (unset = mesh analysis off) | Prometheus with Istio metrics for dependency detection, e.g. `http://prometheus.istio-system:9090` |
 
 **Static config example (JSON):**
 ```json

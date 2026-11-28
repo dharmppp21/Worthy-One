@@ -18,6 +18,7 @@ __all__ = [
     "NetworkConnectionScanner",
     "ServiceDependency",
     "ServiceMeshAnalyzer",
+    "StaticHeuristicAnalyzer",
     "TrafficAnalyzer",
     "TraceAnalyzer",
 ]

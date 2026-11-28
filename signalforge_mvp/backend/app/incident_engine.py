@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -90,8 +91,7 @@ def maybe_create_incident(
         # We don't have direct service_type lookup here, so we check if the
         # service name contains known infrastructure keywords as a heuristic
         # or if the anomaly title indicates infrastructure
-        svc_lower = event.service_name.lower()
-        if any(kw in svc_lower for kw in ("db", "database", "postgres", "mysql", "redis", "kafka", "mq", "queue", "cache")):
+        if _looks_like_infrastructure(event.service_name):
             severity = _boost_severity(severity)
 
     incident = Incident(
@@ -118,6 +118,22 @@ def maybe_create_incident(
         INCIDENTS_CREATED.labels(incident.severity).inc()
         notify_incident(incident)
     return incident if inserted else None
+
+
+_INFRA_WORDS = ("database", "postgres", "mysql", "redis", "kafka", "rabbitmq", "queue", "cache")
+
+
+def _looks_like_infrastructure(service_name: str) -> bool:
+    """Name heuristic for databases and queues, checked per word of the name.
+
+    The short markers "db" and "mq" must be a whole word or a word's ending
+    (orders-db, mongodb, zeromq): as plain substrings they matched
+    "feedback-service" and "sandbox" and wrongly raised their severity.
+    """
+    for word in re.split(r"[^a-z0-9]+", service_name.lower()):
+        if word.endswith(("db", "mq")) or any(w in word for w in _INFRA_WORDS):
+            return True
+    return False
 
 
 def _boost_severity(current: str) -> str:

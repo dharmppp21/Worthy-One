@@ -186,3 +186,12 @@ def test_incident_timeline_has_created_and_evidence_entries():
     assert incident.timeline[1].metadata.get("error_rate") == 0.25
     assert incident.timeline[1].metadata.get("avg_latency_ms") == 900
     assert incident.timeline[1].metadata.get("p95_latency_ms") == 1400
+
+
+def test_infrastructure_name_heuristic_matches_words_not_substrings():
+    from app.incident_engine import _looks_like_infrastructure
+
+    for name in ("orders-db", "mongodb", "redis-cache", "rabbitmq", "payments_postgres"):
+        assert _looks_like_infrastructure(name), name
+    for name in ("feedback-service", "sandbox", "checkout-service", "adblock-api"):
+        assert not _looks_like_infrastructure(name), name
