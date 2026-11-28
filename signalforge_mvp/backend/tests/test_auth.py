@@ -78,3 +78,12 @@ def test_empty_key_map_fails_closed(monkeypatch):
 
 def test_optional_tenant_defaults_without_key():
     assert auth.get_current_tenant_optional(x_api_key="") == "default"
+
+
+def test_discovery_routes_require_an_api_key():
+    # They expose the internal topology, and two of them write.
+    client = TestClient(fastapi_app)
+    assert client.get("/services/discovered").status_code == 401
+    assert client.get("/services/health").status_code == 401
+    assert client.post("/services/discover").status_code == 401
+    assert client.post("/services/dependencies/inject", json={}).status_code == 401

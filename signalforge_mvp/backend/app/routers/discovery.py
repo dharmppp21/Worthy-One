@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.auth import get_current_tenant
 from app.database import SessionLocal
 from app.discovery.dependencies.graph_builder import DependencyGraphBuilder
 from app.discovery.dependencies.traffic_analyzer import TrafficAnalyzer
@@ -19,7 +20,9 @@ from app.discovery.registry import ServiceRegistry
 from app.discovery.probing import ServiceProber
 from app.models import ServiceHealthDB
 
-router = APIRouter(prefix="/services", tags=["discovery"])
+# Every discovery route needs a valid API key: they expose the internal
+# topology, and two of them write (trigger a scan, inject a dependency).
+router = APIRouter(prefix="/services", tags=["discovery"], dependencies=[Depends(get_current_tenant)])
 
 # Module-level engine, registry, graph builder, and prober (created once per app lifetime)
 _discovery_engine: Optional[DiscoveryEngine] = None
